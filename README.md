@@ -14,6 +14,7 @@ This is the core repository for CyberMiyako, an LLM-based interactive agent that
 - Lack of specific knowledge: YouTube livestream transcript & anime/game transcript feed to knowledge base
 - Stablized rendering & UI: React-JavaScript frontend w/ ChatGPT API
 - Possible idea: local model overfitting
+- Try other models (Gemini, DeepSeek, etc.)
 
 ## Acknowledgement
 
