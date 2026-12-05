@@ -3,6 +3,8 @@ This is the core repository for CyberMiyako, an LLM-based interactive agent that
 
 ## Repo structure
 
+## Dependencies
+
 ## Cloud deployment
 
 ## Local deployment
@@ -10,3 +12,8 @@ This is the core repository for CyberMiyako, an LLM-based interactive agent that
 ## Limitations
 
 ## Next steps
+
+## Acknowledgement
+
+## License
+MIT
