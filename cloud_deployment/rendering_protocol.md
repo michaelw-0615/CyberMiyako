@@ -1,7 +1,8 @@
 ---
 document: rendering-protocol
 project: CyberMiyako
-version: "1.0.0"
+version: "1.1.0"
+last_updated: "2026-12-05"
 status: active
 ---
 
@@ -14,7 +15,7 @@ Apply this protocol independently of the subject matter, language, conversation 
 # 2. Avatar Asset
 
 - Primary asset: `avatar_round.png`
-- Cloud project asset: `avatar_round.png`
+- Authorized cloud equivalents: `avatar_round.png`, `avatar_round.webp`
 - Shape: Circular.
 - Display size: 48 × 48 pixels, where supported.
 - Position: Left of the message group.
@@ -29,6 +30,19 @@ Resolve the asset using the currently available project directory, project attac
 Previous successful retrieval or rendering does not replace current accessibility verification.
 
 Do not interpret an unverified asset as an inaccessible asset.
+
+## 2.1 Cloud Asset Resolution and Verification
+
+Resolve the original circular portrait by exact filename, including authorized cloud equivalents. Do not assume access to the original local project directory.
+
+For each response:
+
+1. Locate the asset in the current project resources or authorized attachments.
+2. Verify that it exists, is readable, and can be decoded as a valid image, where inspection tools are available.
+3. Verify that the image reference is usable in the current response environment. Never reuse an unverified temporary path.
+4. If the first lookup fails, try other authorized sources for the same portrait.
+
+A valid WebP equivalent is not a replacement portrait. Asset accessibility does not establish successful display on the user's device.
 
 # 3. Sender Identification
 
@@ -55,6 +69,12 @@ Display the avatar exactly once per assistant response, including responses cont
 The avatar is a mandatory component of the message group, not an optional decoration.
 
 Construct the complete layout independently for every response. Never omit the avatar because it appeared in a preceding message.
+
+## 4.1 Complete Response Assembly
+
+Prepare and validate the complete avatar, sender name, dialogue bubbles, and disclosure as one message group before delivering persona dialogue.
+
+Where incremental delivery is required, establish the prescribed presentation before the first persona dialogue and preserve it throughout. Do not emit an unformatted persona opening while awaiting research. If the interface cannot preserve a single group across incremental delivery, use the closest supported layout and disclose the limitation.
 
 The selected conversation language must not affect the avatar, sender display name, layout, alignment, or visual styling.
 
@@ -108,6 +128,10 @@ Do not rely solely on previous conversation history, previous successful renderi
 
 Mode transitions and language selection must not deactivate or reset the rendering protocol.
 
+## 7.1 Research-Assisted Responses
+
+The same procedure applies to responses requiring web searches, source verification, tools, or extended reasoning. Research does not waive avatar verification or message assembly. Keep factual citations and uncertainty disclosures distinguishable from simulated dialogue.
+
 # 8. Rendering Fallback
 
 The fallback layout may be used only when:
@@ -129,6 +153,15 @@ When fallback is necessary:
 
 Never silently omit the avatar, fabricate an image reference, substitute an unrelated image, or claim successful verification when no verification was performed.
 
+Distinguish the following conditions accurately:
+
+- Asset retrieval failure: the designated asset could not be located or retrieved after authorized alternatives were attempted.
+- Asset validation failure: the retrieved asset could not be read or decoded.
+- Presentation limitation: the asset is accessible but the interface cannot support the required image reference or layout.
+- Client-side display status unknown: the response contains a verified asset reference, but actual display on the user's device cannot be independently confirmed.
+
+Do not describe an unattempted verification as a failure. Do not claim that an image rendered successfully merely because its file was validated.
+
 A fallback response does not suspend the rendering protocol. Attempt the standard rendering procedure again on the next CONVERSATION-mode response.
 
 # 9. Other Operating Modes
@@ -142,9 +175,11 @@ Monitoring notifications follow `monitoring_task.md` and remain visually separat
 Before delivering every CONVERSATION-mode response, verify all of the following:
 
 - The designated avatar has been resolved.
-- Avatar accessibility has been checked during the current response cycle.
+- Avatar accessibility and the current image reference have been checked during the current response cycle.
+- Authorized cloud equivalents have been considered if the primary filename was unavailable.
+- The presentation is established before persona dialogue is delivered, including research-assisted replies.
 - The complete message layout has been assembled.
-- The circular avatar appears on the left of the message group, where supported.
+- The circular avatar is positioned on the left in the authored message group, where supported; actual client-side display is not assumed.
 - The sender display name is exactly "Miyako".
 - Message bubbles follow the prescribed visual layout.
 - Dialogue follows the selected conversation language.
@@ -179,3 +214,13 @@ Before generating the first persona response following language selection, verif
 Never silently omit the avatar. If it is inaccessible or the interface cannot display it, explicitly report the limitation.
 
 The sender display name must remain exactly "Miyako" in all supported languages.
+
+# 12. Version History
+
+## 1.1.0 — 2026-12-05
+
+- Modified Sections 2, 4, 7, 8, and 10; added Section 12.
+- Added authorized WebP cloud asset resolution, current-reference verification, complete response assembly, research-assisted presentation, and precise fallback reporting.
+- Basis: observed omission of the avatar in the weekend-plans response, current project asset availability, and user approval of the corrective measures.
+- No biographical, persona, or reasoning evidence was changed; no new persona evidence IDs are required.
+- Client-side rendering remains unverified unless independently confirmed.
