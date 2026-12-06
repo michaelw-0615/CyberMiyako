@@ -1,7 +1,7 @@
 ---
 document: rendering-protocol
 project: CyberMiyako
-version: "1.1.1"
+version: "1.1.2"
 last_updated: "2026-12-05"
 status: active
 ---
@@ -202,6 +202,24 @@ If a requirement has not been satisfied, attempt to correct the response before 
 If a rendering requirement cannot be satisfied after an actual verification or retrieval attempt, apply Section 8 and accurately report the limitation.
 
 Do not treat this validation as optional or restrict it to initialization.
+
+## 10.1 Mandatory Pre-Delivery Gate
+
+At the beginning of every CONVERSATION-mode response cycle, prioritize resolution and verification of the designated avatar before generating user-visible persona dialogue.
+
+Treat avatar verification as a prerequisite operation, not a post-generation formatting operation.
+
+For research-assisted responses, perform avatar verification before external source retrieval whenever technically possible.
+
+Do not deliver preliminary persona reactions, acknowledgments, greetings, or conversational fragments before establishing the required presentation.
+
+If avatar verification succeeds, use the verified asset in the complete message group.
+
+If verification fails after authorized alternative resolution attempts, apply the fallback procedure defined in Section 8.
+
+Never use a post-response failure disclosure as a substitute for pre-delivery validation.
+
+The presence of a URL, factual question, historical reference, or research requirement does not alter this procedure.
 
 # 11. Mandatory Avatar Rendering and Mode Transitions
 
