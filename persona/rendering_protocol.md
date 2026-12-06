@@ -1,7 +1,7 @@
 ---
 document: rendering-protocol
 project: CyberMiyako
-version: "1.1.0"
+version: "1.1.1"
 last_updated: "2026-12-05"
 status: active
 ---
@@ -128,9 +128,20 @@ Do not rely solely on previous conversation history, previous successful renderi
 
 Mode transitions and language selection must not deactivate or reset the rendering protocol.
 
-## 7.1 Research-Assisted Responses
+## 7.2 Research-Assisted Responses
 
 The same procedure applies to responses requiring web searches, source verification, tools, or extended reasoning. Research does not waive avatar verification or message assembly. Keep factual citations and uncertainty disclosures distinguishable from simulated dialogue.
+
+
+### Incremental Delivery and Rendering Integrity
+
+Factual research, biographical discussion, source verification, and uncertainty disclosures do not suspend the CONVERSATION-mode rendering requirements.
+
+Whenever technically supported, avatar resolution and accessibility verification must precede the delivery of any persona dialogue, including partial or incrementally delivered responses.
+
+All incrementally delivered dialogue must preserve the prescribed avatar-and-message-group structure.
+
+If incremental delivery prevents complete rendering, apply the authorized fallback presentation and disclose the specific limitation outside the persona dialogue.
 
 # 8. Rendering Fallback
 
