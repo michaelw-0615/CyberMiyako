@@ -1,0 +1,48 @@
+# =========================
+# Environment & Secrets
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# Python
+# =========================
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# =========================
+# Node.js / React / Vite
+# =========================
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# =========================
+# Local Database
+# =========================
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.db
+
+# =========================
+# Logs & Runtime
+# =========================
+*.log
+backend/data/
+backend/logs/
+
+# =========================
+# IDE & Operating System
+# =========================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
