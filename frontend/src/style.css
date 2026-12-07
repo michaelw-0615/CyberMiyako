@@ -1,3 +1,1407 @@
-:root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#2b263b;background:#f7f5fa;--panel:#fff;--bubble:#f0edf6;--user:#ded8fa;--line:#ded9e8;--accent:#6654a0;--muted:#716a80}
-:root[data-theme=dark]{color:#efeaf8;background:#201d2a;--panel:#292536;--bubble:#383249;--user:#4c3d75;--line:#494157;--accent:#8d78c8;--muted:#c1b8d2}
-*{box-sizing:border-box}body{margin:0}button,textarea{font:inherit;color:inherit}button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}button:disabled{opacity:.5;cursor:default}.layout{display:grid;grid-template-columns:230px minmax(0,1fr);height:100dvh;max-width:1400px;margin:auto}aside{padding:20px;display:flex;flex-direction:column;gap:12px;border-right:1px solid var(--line);min-height:0}.sessions{display:grid;gap:8px;overflow:auto;flex:1;align-content:start}.sessions button{text-align:left;overflow-wrap:anywhere}.selected{background:var(--user)}main{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--panel)}header{display:flex;align-items:center;gap:12px;padding:18px;border-bottom:1px solid var(--line)}small{display:block;color:var(--muted);margin-top:4px}.avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}.fallback{background:var(--user);display:grid;place-items:center;font-weight:bold}.conversation{flex:1;overflow:auto;padding:24px;min-height:0}.message{display:flex;align-items:flex-start;gap:10px;margin-bottom:20px}.message.user{justify-content:flex-end}.bubble{background:var(--bubble);border-radius:4px 16px 16px 16px;padding:12px 16px;max-width:85%;overflow-wrap:anywhere;line-height:1.6;overflow:auto}.user .bubble{background:var(--user);border-radius:16px 4px 16px 16px}.bubble p{margin:0 0 8px}.bubble p:last-child{margin:0}pre{overflow:auto}form{display:flex;gap:10px;padding:16px;border-top:1px solid var(--line)}textarea{flex:1;min-width:0;resize:vertical;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:12px;min-height:68px}form button{background:var(--accent);color:white;align-self:end}.muted{color:var(--muted);font-size:13px}.notice{padding:10px 18px;background:var(--bubble);overflow-wrap:anywhere;font-size:13px}a{color:inherit}table{border-collapse:collapse}td,th{border:1px solid var(--line);padding:4px}@media(max-width:650px){.layout{grid-template-columns:115px minmax(0,1fr)}aside{padding:8px}aside h2{font-size:14px}.conversation{padding:10px}.avatar{width:34px;height:34px}.bubble{max-width:87%;padding:10px}header,form{padding:10px}}
+
+/* =========================================
+   1. Theme & Global Variables
+   ========================================= */
+
+:root {
+    font-family:
+        "Noto Sans JP",
+        "Yu Gothic UI",
+        "Microsoft YaHei",
+        system-ui,
+        sans-serif;
+
+    color: #2b263b;
+    background: #f7f5fa;
+
+    --panel: #fff;
+    --bubble: #f0edf6;
+    --user: #ded8fa;
+    --line: #ded9e8;
+    --accent: #6654a0;
+    --muted: #716a80;
+
+    /* Avatar settings */
+
+    --avatar-size: 64px;
+
+    /* Header avatar: original circular composition */
+    --header-avatar-size: 56px;
+    --header-avatar-zoom: 1.05;
+    --header-avatar-offset-x: 0%;
+    --header-avatar-offset-y: 0.4%;
+
+    /* Message avatar: face-focused composition */
+    --message-avatar-size: 80px;
+    --message-avatar-zoom: 1.35;
+    --message-avatar-offset-x: 0%;
+    --message-avatar-offset-y: 12%;
+
+    /* Default avatar settings */
+    --avatar-zoom: var(--header-avatar-zoom);
+    --avatar-offset-x: var(--header-avatar-offset-x);
+    --avatar-offset-y: var(--header-avatar-offset-y);
+}
+
+
+/* =========================================
+   2. Dark Theme
+   ========================================= */
+
+:root[data-theme="dark"] {
+    color: #efeaf8;
+    background: #201d2a;
+
+    --panel: #292536;
+    --bubble: #383249;
+    --user: #4c3d75;
+    --line: #494157;
+    --accent: #8d78c8;
+    --muted: #c1b8d2;
+}
+
+
+/* =========================================
+   3. Global Elements
+   ========================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+}
+
+button,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+a {
+    color: inherit;
+}
+
+small {
+    display: block;
+    color: var(--muted);
+    margin-top: 4px;
+}
+
+
+/* =========================================
+   4. Main Layout
+   ========================================= */
+
+.layout {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+
+    height: 100vh;
+    height: 100dvh;
+
+    max-width: 1400px;
+    margin: auto;
+}
+
+aside {
+    padding: 20px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    border-right: 1px solid var(--line);
+
+    min-height: 0;
+    min-width: 0;
+}
+
+main {
+    display: flex;
+    flex-direction: column;
+
+    min-height: 0;
+    min-width: 0;
+
+    background: var(--panel);
+}
+
+
+/* =========================================
+   5. Session List
+   ========================================= */
+
+.sessions {
+    display: grid;
+    gap: 8px;
+
+    overflow: auto;
+    flex: 1;
+
+    align-content: start;
+}
+
+.sessions button {
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.selected {
+    background: var(--user);
+}
+
+
+/* =========================================
+   6. Header
+   ========================================= */
+
+header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 18px;
+
+    border-bottom: 1px solid var(--line);
+
+    flex-shrink: 0;
+}
+
+
+/* =========================================
+   7. Avatar System
+   ========================================= */
+
+/* Circular clipping container */
+
+.avatar-frame {
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+
+    border-radius: 50%;
+    overflow: hidden;
+
+    flex: 0 0 var(--avatar-size);
+
+    position: relative;
+}
+
+
+/* Actual avatar image */
+
+.avatar-image {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+    object-position: center;
+
+    transform:
+        translate(
+            var(--avatar-offset-x),
+            var(--avatar-offset-y)
+        )
+        scale(var(--avatar-zoom));
+
+    transform-origin: center;
+}
+
+
+/* Header avatar */
+
+header .avatar-frame {
+    --avatar-size: var(--header-avatar-size);
+    --avatar-zoom: var(--header-avatar-zoom);
+
+    --avatar-offset-x:
+        var(--header-avatar-offset-x);
+
+    --avatar-offset-y:
+        var(--header-avatar-offset-y);
+}
+
+
+/* Chat message avatar */
+
+.message .avatar-frame {
+    --avatar-size: var(--message-avatar-size);
+    --avatar-zoom: var(--message-avatar-zoom);
+
+    --avatar-offset-x:
+        var(--message-avatar-offset-x);
+
+    --avatar-offset-y:
+        var(--message-avatar-offset-y);
+}
+
+
+/* Avatar fallback */
+
+.avatar-fallback {
+    display: grid;
+    place-items: center;
+
+    width: 100%;
+    height: 100%;
+
+    border-radius: 50%;
+
+    background: var(--user);
+
+    font-weight: bold;
+}
+
+
+/* Compatibility with the previous Avatar component */
+
+.avatar {
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+
+    border-radius: 50%;
+
+    object-fit: cover;
+
+    flex: none;
+}
+
+header .avatar {
+    width: var(--header-avatar-size);
+    height: var(--header-avatar-size);
+}
+
+.message .avatar {
+    width: var(--message-avatar-size);
+    height: var(--message-avatar-size);
+}
+
+.fallback {
+    background: var(--user);
+
+    display: grid;
+    place-items: center;
+
+    font-weight: bold;
+}
+
+
+/* =========================================
+   8. Conversation Area
+   ========================================= */
+
+.conversation {
+    flex: 1;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    padding: 24px;
+
+    min-height: 0;
+    min-width: 0;
+}
+
+.message {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+
+    margin-bottom: 24px;
+
+    min-width: 0;
+}
+
+.message.user {
+    justify-content: flex-end;
+}
+
+
+/* =========================================
+   9. Message Bubbles
+   ========================================= */
+
+.bubble {
+    background: var(--bubble);
+
+    border-radius: 4px 18px 18px 18px;
+
+    padding: 12px 18px;
+
+    max-width: min(75%, 680px);
+    min-width: 0;
+
+    overflow-wrap: anywhere;
+
+    font-size: 15px;
+    line-height: 1.75;
+}
+
+.message.assistant .bubble {
+    flex-shrink: 1;
+}
+
+.message.user .bubble {
+    background: var(--user);
+
+    border-radius: 18px 4px 18px 18px;
+}
+
+.bubble p {
+    margin: 0 0 8px;
+}
+
+.bubble p:last-child {
+    margin-bottom: 0;
+}
+
+.bubble img {
+    max-width: 100%;
+    height: auto;
+}
+
+.bubble pre {
+    max-width: 100%;
+
+    overflow-x: auto;
+
+    white-space: pre;
+}
+
+.bubble code {
+    font-size: 0.9em;
+}
+
+.bubble table {
+    max-width: 100%;
+}
+
+table {
+    border-collapse: collapse;
+}
+
+td,
+th {
+    border: 1px solid var(--line);
+    padding: 4px;
+}
+
+
+/* =========================================
+   10. Message Input Area
+   ========================================= */
+
+form {
+    display: flex;
+    gap: 10px;
+
+    padding: 16px;
+
+    border-top: 1px solid var(--line);
+
+    flex-shrink: 0;
+}
+
+textarea {
+    flex: 1;
+
+    min-width: 0;
+    min-height: 68px;
+
+    resize: vertical;
+
+    border: 1px solid var(--line);
+    border-radius: 14px;
+
+    background: var(--panel);
+
+    padding: 12px;
+}
+
+form button {
+    background: var(--accent);
+    color: white;
+
+    align-self: end;
+}
+
+
+/* =========================================
+   11. Secondary Text & Notices
+   ========================================= */
+
+.muted {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.notice {
+    padding: 10px 18px;
+
+    background: var(--bubble);
+
+    overflow-wrap: anywhere;
+
+    font-size: 13px;
+}
+
+
+/* =========================================
+   12. Mobile Responsive Layout
+   ========================================= */
+
+@media (max-width: 650px) {
+
+    :root {
+        --avatar-size: 48px;
+
+        --header-avatar-size: 44px;
+        --message-avatar-size: 56px;
+    }
+
+    .layout {
+        grid-template-columns: 115px minmax(0, 1fr);
+    }
+
+    aside {
+        padding: 8px;
+    }
+
+    aside h2 {
+        font-size: 14px;
+    }
+
+    .conversation {
+        padding: 10px;
+    }
+
+    .message {
+        gap: 8px;
+        margin-bottom: 18px;
+    }
+
+    .bubble {
+        max-width: 85%;
+
+        padding: 10px;
+
+        font-size: 14px;
+        line-height: 1.65;
+    }
+
+    header,
+    form {
+        padding: 10px;
+    }
+}
+
+
+/* =========================================
+   13. Small Mobile Screens
+   ========================================= */
+
+@media (max-width: 400px) {
+
+    :root {
+        --header-avatar-size: 40px;
+        --message-avatar-size: 44px;
+    }
+
+    .layout {
+        grid-template-columns: 90px minmax(0, 1fr);
+    }
+
+    .message {
+        gap: 6px;
+    }
+
+    .bubble {
+        padding: 8px;
+    }
+}
+
+
+/* =========================================
+   14. Session Management
+   ========================================= */
+
+.session-item {
+    position: relative;
+
+    width: 100%;
+    min-width: 0;
+
+    border: 1px solid var(--line);
+    border-radius: 10px;
+
+    background: var(--panel);
+}
+
+.session-item.selected {
+    background: var(--user);
+}
+
+
+/* Session row */
+
+.session-row {
+    display: flex;
+    align-items: center;
+
+    width: 100%;
+    min-width: 0;
+
+    gap: 2px;
+}
+
+
+/* Session title */
+
+.sessions .session-title {
+    flex: 1;
+
+    min-width: 0;
+
+    padding: 10px 8px;
+
+    border: none;
+    background: transparent;
+
+    text-align: left;
+
+    font-size: 13px;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+
+/* Three-dot menu button */
+
+.sessions .session-menu-button {
+    flex: 0 0 28px;
+
+    width: 28px;
+    height: 30px;
+
+    padding: 0;
+    margin-right: 4px;
+
+    display: grid;
+    place-items: center;
+
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+
+    font-size: 20px;
+    line-height: 1;
+
+    color: var(--muted);
+
+    cursor: pointer;
+}
+
+.session-menu-button:hover,
+.session-menu-button[aria-expanded="true"] {
+    background: var(--bubble);
+    color: var(--accent);
+}
+
+
+/* Session action menu */
+
+.session-menu {
+    display: flex;
+    flex-direction: column;
+
+    gap: 4px;
+
+    padding: 6px;
+
+    margin: 0 4px 4px;
+
+    border: 1px solid var(--line);
+    border-radius: 8px;
+
+    background: var(--panel);
+}
+
+.sessions .session-menu button {
+    width: 100%;
+
+    padding: 8px 10px;
+
+    border: none;
+    border-radius: 6px;
+
+    background: transparent;
+
+    text-align: left;
+    font-size: 13px;
+
+    cursor: pointer;
+}
+
+.session-menu button:hover {
+    background: var(--bubble);
+}
+
+
+/* Delete action */
+
+.sessions .delete-action {
+    color: #c44761;
+}
+
+.sessions .delete-action:hover {
+    background: #c4476118;
+}
+
+
+/* Dark mode */
+
+:root[data-theme="dark"] .sessions .delete-action {
+    color: #ff8299;
+}
+
+
+/* Disabled controls */
+
+.session-menu-button:disabled,
+.session-menu button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* Mobile layout */
+
+@media (max-width: 650px) {
+
+    .sessions .session-title {
+        font-size: 12px;
+        padding: 8px 4px;
+    }
+
+    .sessions .session-menu-button {
+        flex-basis: 22px;
+        width: 22px;
+        margin-right: 2px;
+    }
+
+    .sessions .session-menu button {
+        font-size: 12px;
+        padding: 6px;
+    }
+
+    .session-menu {
+        padding: 3px;
+    }
+}
+/* =========================================
+   15. Conversation Rendering System
+   ========================================= */
+
+
+:root {
+--conversation-width: 880px;
+--message-spacing: 32px;
+--bubble-spacing: 7px;
+
+--note-background: #f6f3fa;
+--note-border: #b5a5d9;
+}
+
+:root[data-theme="dark"] {
+--note-background: #2e283d;
+--note-border: #8065aa;
+}
+
+/* =========================================
+16. Chat Header
+========================================= */
+
+.chat-header {
+display: flex;
+align-items: center;
+
+gap: 14px;
+
+padding: 14px 22px;
+
+min-height: 76px;
+flex-shrink: 0;
+}
+
+.chat-header-info {
+flex: 1;
+min-width: 0;
+}
+
+.chat-title {
+font-size: 17px;
+font-weight: 600;
+
+white-space: nowrap;
+overflow: hidden;
+text-overflow: ellipsis;
+}
+
+.chat-header-meta {
+margin-top: 5px;
+
+color: var(--muted);
+
+font-size: 12px;
+line-height: 1.4;
+
+overflow-wrap: anywhere;
+}
+
+.connection-status {
+display: flex;
+align-items: center;
+
+gap: 6px;
+flex-shrink: 0;
+
+color: var(--muted);
+font-size: 12px;
+}
+
+.status-dot {
+width: 7px;
+height: 7px;
+
+border-radius: 50%;
+}
+
+.status-dot.online {
+background: #65ad83;
+}
+
+.status-dot.offline {
+background: #bd6876;
+}
+
+/* =========================================
+17. Conversation Layout
+========================================= */
+
+.conversation-shell {
+position: relative;
+
+flex: 1;
+
+display: flex;
+flex-direction: column;
+
+min-width: 0;
+min-height: 0;
+}
+
+.conversation {
+flex: 1;
+
+min-height: 0;
+
+overflow-y: auto;
+overflow-x: hidden;
+
+padding: 30px 32px;
+
+scrollbar-width: thin;
+scrollbar-color: var(--line) transparent;
+}
+
+.conversation-inner {
+width: 100%;
+max-width: var(--conversation-width);
+
+margin: 0 auto;
+}
+
+.conversation::-webkit-scrollbar {
+width: 6px;
+}
+
+.conversation::-webkit-scrollbar-thumb {
+background: var(--line);
+border-radius: 6px;
+}
+
+/* =========================================
+18. Message Structure
+========================================= */
+
+.message {
+display: flex;
+align-items: flex-start;
+
+gap: 14px;
+
+width: 100%;
+min-width: 0;
+
+margin-bottom: var(--message-spacing);
+}
+
+.message.assistant {
+justify-content: flex-start;
+}
+
+.message.user {
+justify-content: flex-end;
+}
+
+.message-body {
+display: flex;
+flex-direction: column;
+
+flex: 1;
+
+min-width: 0;
+
+gap: 6px;
+}
+
+.message.user .message-body {
+flex: 0 1 auto;
+
+max-width: 78%;
+
+align-items: flex-end;
+}
+
+/* =========================================
+19. Speaker Name and Timestamp
+========================================= */
+
+.message-heading {
+display: flex;
+align-items: baseline;
+flex-wrap: wrap;
+
+gap: 9px;
+
+margin-bottom: 2px;
+}
+
+.speaker-name {
+font-size: 15px;
+font-weight: 650;
+
+line-height: 1.4;
+}
+
+.message-time {
+color: var(--muted);
+
+font-size: 11px;
+font-weight: 400;
+
+white-space: nowrap;
+}
+
+.message.user .message-heading {
+justify-content: flex-end;
+}
+
+/* =========================================
+20. Multi-Bubble Rendering
+========================================= */
+
+.message-bubbles {
+display: flex;
+flex-direction: column;
+
+align-items: flex-start;
+
+gap: var(--bubble-spacing);
+
+width: 100%;
+min-width: 0;
+}
+
+.message.assistant .bubble {
+width: fit-content;
+
+max-width: 100%;
+min-width: 0;
+
+padding: 11px 16px;
+
+background: var(--bubble);
+
+border-radius: 16px;
+
+font-size: 15px;
+line-height: 1.75;
+
+overflow-wrap: anywhere;
+overflow-x: auto;
+}
+
+/* First assistant bubble */
+
+.message.assistant .bubble:first-child {
+border-top-left-radius: 5px;
+}
+
+/* User bubbles */
+
+.message.user .message-bubbles {
+align-items: flex-end;
+}
+
+.message.user .bubble {
+width: fit-content;
+
+max-width: 100%;
+min-width: 0;
+
+background: var(--user);
+
+padding: 11px 16px;
+
+border-radius: 16px 5px 16px 16px;
+
+font-size: 15px;
+line-height: 1.75;
+
+overflow-wrap: anywhere;
+overflow-x: auto;
+}
+
+/* =========================================
+21. Markdown Formatting
+========================================= */
+
+.bubble p {
+margin: 0 0 8px;
+}
+
+.bubble p:last-child {
+margin-bottom: 0;
+}
+
+.bubble ul,
+.bubble ol {
+margin: 8px 0;
+
+padding-left: 24px;
+}
+
+.bubble li {
+margin: 4px 0;
+}
+
+.bubble h1,
+.bubble h2,
+.bubble h3,
+.bubble h4 {
+margin: 12px 0 8px;
+
+line-height: 1.4;
+}
+
+.bubble h1:first-child,
+.bubble h2:first-child,
+.bubble h3:first-child {
+margin-top: 0;
+}
+
+.bubble blockquote {
+margin: 10px 0;
+
+padding: 4px 12px;
+
+border-left: 3px solid var(--accent);
+
+color: var(--muted);
+}
+
+.bubble pre {
+max-width: 100%;
+
+padding: 12px;
+
+border: 1px solid var(--line);
+border-radius: 8px;
+
+background: var(--panel);
+
+overflow-x: auto;
+white-space: pre;
+}
+
+.bubble code {
+font-family:
+"Cascadia Code",
+Consolas,
+monospace;
+
+font-size: 0.9em;
+}
+
+.bubble table {
+max-width: 100%;
+margin: 8px 0;
+
+border-collapse: collapse;
+}
+
+.bubble td,
+.bubble th {
+padding: 6px 9px;
+
+border: 1px solid var(--line);
+}
+
+.bubble a,
+.message-note a {
+color: var(--accent);
+
+text-decoration: underline;
+text-underline-offset: 3px;
+}
+
+/* =========================================
+22. Persona Signature
+========================================= */
+
+.message-signature {
+margin-top: 3px;
+
+color: var(--muted);
+
+font-size: 12px;
+font-weight: 400;
+
+line-height: 1.5;
+}
+
+/* =========================================
+23. Context Notes
+========================================= */
+
+.message-note {
+margin-top: 8px;
+
+padding: 10px 13px;
+
+border-left: 2px solid var(--note-border);
+border-radius: 0 8px 8px 0;
+
+background: var(--note-background);
+
+color: var(--muted);
+
+font-size: 13px;
+line-height: 1.65;
+
+overflow-wrap: anywhere;
+overflow-x: auto;
+}
+
+.note-label {
+margin-bottom: 4px;
+
+font-size: 11px;
+font-weight: 600;
+
+letter-spacing: 0.03em;
+text-transform: uppercase;
+}
+
+.message-note p {
+margin: 0 0 6px;
+
+font-style: italic;
+}
+
+.message-note p:last-child {
+margin-bottom: 0;
+}
+
+.message-note pre {
+overflow-x: auto;
+
+font-style: normal;
+}
+
+/* =========================================
+24. Message Action Controls
+========================================= */
+
+.message-actions {
+display: flex;
+align-items: center;
+flex-wrap: wrap;
+
+gap: 8px;
+
+margin-top: 2px;
+}
+
+.message-action {
+display: inline-flex;
+align-items: center;
+
+gap: 5px;
+
+min-height: 28px;
+
+padding: 4px 6px;
+
+border: none;
+border-radius: 6px;
+
+background: transparent;
+
+color: var(--muted);
+
+font-size: 12px;
+
+cursor: pointer;
+}
+
+.message-action:hover {
+background: var(--bubble);
+
+color: var(--accent);
+}
+
+.message-action:focus-visible {
+outline: 2px solid var(--accent);
+outline-offset: 2px;
+}
+
+.message.user .message-actions {
+justify-content: flex-end;
+}
+
+.copy-status {
+color: var(--muted);
+font-size: 11px;
+}
+
+/* =========================================
+25. Typing Indicator
+========================================= */
+
+.message.assistant .typing-indicator {
+display: flex;
+align-items: center;
+
+gap: 5px;
+
+min-height: 44px;
+
+padding: 15px 17px;
+}
+
+.typing-indicator span {
+width: 6px;
+height: 6px;
+
+background: var(--muted);
+
+border-radius: 50%;
+
+animation: typing-pulse 1.3s infinite;
+}
+
+.typing-indicator span:nth-child(2) {
+animation-delay: 0.15s;
+}
+
+.typing-indicator span:nth-child(3) {
+animation-delay: 0.3s;
+}
+
+@keyframes typing-pulse {
+0%, 60%, 100% {
+opacity: 0.4;
+transform: translateY(0);
+}
+
+30% {
+opacity: 1;
+transform: translateY(-3px);
+}
+}
+
+/* =========================================
+26. Scroll-To-Bottom Button
+========================================= */
+
+.scroll-bottom-button {
+position: absolute;
+
+bottom: 18px;
+left: 50%;
+
+transform: translateX(-50%);
+
+z-index: 5;
+
+display: grid;
+place-items: center;
+
+width: 36px;
+height: 36px;
+
+padding: 0;
+
+border: 1px solid var(--line);
+border-radius: 50%;
+
+background: var(--panel);
+color: var(--accent);
+
+font-size: 20px;
+
+cursor: pointer;
+}
+
+.scroll-bottom-button:hover {
+background: var(--bubble);
+}
+
+/* =========================================
+27. Input Area
+========================================= */
+
+main > form {
+width: 100%;
+max-width: calc(var(--conversation-width) + 64px);
+
+margin: 0 auto;
+
+padding: 14px 24px 20px;
+
+align-items: flex-end;
+}
+
+main > form textarea {
+min-height: 64px;
+max-height: 240px;
+
+padding: 13px 15px;
+
+font-size: 15px;
+line-height: 1.6;
+
+border-radius: 18px;
+}
+
+main > form textarea:focus {
+outline: 2px solid var(--accent);
+outline-offset: 1px;
+}
+
+main > form button {
+min-height: 42px;
+min-width: 58px;
+
+border-radius: 12px;
+}
+
+/* =========================================
+28. Responsive Layout
+========================================= */
+
+@media (max-width: 650px) {
+
+:root {
+--message-spacing: 24px;
+--bubble-spacing: 6px;
+}
+
+.chat-header {
+min-height: 60px;
+
+padding: 10px;
+
+gap: 8px;
+}
+
+.chat-title {
+font-size: 14px;
+}
+
+.chat-header-meta {
+font-size: 11px;
+}
+
+.connection-status {
+display: none;
+}
+
+.conversation {
+padding: 16px 10px;
+}
+
+.message {
+gap: 8px;
+}
+
+.speaker-name {
+font-size: 13px;
+}
+
+.message-time {
+font-size: 10px;
+}
+
+.message.user .message-body {
+max-width: 90%;
+}
+
+.message.assistant .bubble,
+.message.user .bubble {
+padding: 9px 10px;
+
+font-size: 14px;
+line-height: 1.65;
+}
+
+.message-signature {
+font-size: 10px;
+}
+
+.message-note {
+padding: 8px 10px;
+font-size: 12px;
+}
+
+main > form {
+padding: 10px;
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+.typing-indicator span {
+animation: none;
+opacity: 0.8;
+}
+}
