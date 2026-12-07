@@ -2,6 +2,7 @@ import React, {useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+// @ts-ignore CSS is loaded by the frontend bundler; TypeScript has no declaration for it.
 import './style.css';
 
 type Session={id:string;title:string};
