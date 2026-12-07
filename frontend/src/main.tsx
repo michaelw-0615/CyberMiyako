@@ -2,6 +2,7 @@ import React, {useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+// @ts-ignore CSS is loaded by the frontend bundler; TypeScript has no declaration for it.
 import './style.css';
 
 type Session={id:string;title:string};
@@ -14,7 +15,7 @@ async function api<T>(path:string,init?:RequestInit):Promise<T>{
 }
 function Avatar(){
   const [failed,setFailed]=useState(false);
-  return failed?<span className="avatar fallback">M</span>:<img src="/avatar.png" className="avatar" alt="Miyako avatar" onError={()=>setFailed(true)}/>;
+  return failed?<span className="avatar fallback">M</span>:<img src="/api/assets/avatar" className="avatar" alt="Miyako avatar" onError={()=>setFailed(true)}/>;
 }
 function App(){
   const [sessions,setSessions]=useState<Session[]>([]);

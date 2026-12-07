@@ -9,12 +9,13 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel, Field
 
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")
-ROOT = BASE.parent / "resources"
+PROJECT_ROOT = BASE.parent
+ROOT = PROJECT_ROOT
 MOCK = os.getenv("MOCK_MODE", "true").lower() == "true"
 FILES = [
     "SKILL.md", "PROJECT_INSTRUCTIONS.md",
@@ -99,6 +100,21 @@ def create_session():
 @app.get("/api/sessions/{sid}/messages")
 def messages(sid: str):
     return history(sid)
+
+@app.get("/api/assets/avatar")
+def get_avatar():
+    avatar_path = PROJECT_ROOT / "assets" / "avatar.png"
+
+    if not avatar_path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Avatar not found"
+        )
+
+    return FileResponse(
+        avatar_path,
+        media_type="image/png"
+    )
 
 def sse(kind, **data):
     return "data: " + json.dumps({"type": kind, **data}, ensure_ascii=False) + "\n\n"
