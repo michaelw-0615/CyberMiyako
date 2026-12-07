@@ -14,7 +14,7 @@ async function api<T>(path:string,init?:RequestInit):Promise<T>{
 }
 function Avatar(){
   const [failed,setFailed]=useState(false);
-  return failed?<span className="avatar fallback">M</span>:<img src="/avatar.png" className="avatar" alt="Miyako avatar" onError={()=>setFailed(true)}/>;
+  return failed?<span className="avatar fallback">M</span>:<img src="/api/assets/avatar" className="avatar" alt="Miyako avatar" onError={()=>setFailed(true)}/>;
 }
 function App(){
   const [sessions,setSessions]=useState<Session[]>([]);
