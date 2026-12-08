@@ -50,6 +50,8 @@ Thumbs.db
 # Social Watch runtime data
 data/social/*.sqlite
 data/social/*.sqlite-*
+/data/social/*.db
+/data/social/*.db-*
 data/social/logs/
 
 # Local credentials
