@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "miyako_youtube",
+      "platform": "youtube",
+      "name": "Miyako",
+      "handle": "@miyako_yumemita",
+      "category": "primary",
+      "enabled": true,
+      "poll_interval_minutes": 15,
+      "event_types": [
+        "new_video",
+        "scheduled_stream",
+        "stream_started",
+        "schedule_changed"
+      ]
+    },
+    {
+      "id": "miyako_x",
+      "platform": "x",
+      "name": "Miyako",
+      "handle": "miyako_yumemita",
+      "category": "primary",
+      "enabled": false,
+      "poll_interval_minutes": 30,
+      "event_types": [
+        "new_post",
+        "official_announcement"
+      ]
+    }
+  ]
+}
