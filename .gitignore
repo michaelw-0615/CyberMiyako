@@ -46,3 +46,18 @@ backend/logs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Social Watch runtime data
+data/social/*.sqlite
+data/social/*.sqlite-*
+data/social/logs/
+
+# Local credentials
+.env
+.env.*
+
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
