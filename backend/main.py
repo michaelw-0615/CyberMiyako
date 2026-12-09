@@ -6,7 +6,7 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
-
+from social_watch.router import router as social_router
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse, FileResponse
@@ -24,6 +24,11 @@ if not MODEL or MAX_OUTPUT_TOKENS <= 0:
 if REASONING_EFFORT and REASONING_EFFORT not in {"none", "minimal", "low", "medium", "high", "xhigh"}:
     raise ValueError("Invalid OPENAI_REASONING_EFFORT")
 app = FastAPI(title="CyberMiyako")
+app.include_router(
+    social_router,
+    prefix="/api/social",
+    tags=["Social Watch"],
+)
 lock = asyncio.Lock()
 
 @contextmanager

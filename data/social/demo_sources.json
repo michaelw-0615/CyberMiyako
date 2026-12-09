@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "demo_youtube",
+      "name": "Demo Channel",
+      "platform": "youtube",
+      "handle": "@demo",
+      "category": "demo",
+      "enabled": true,
+      "poll_interval_minutes": 15,
+      "event_types": [
+        "new_video",
+        "scheduled_stream",
+        "schedule_changed"
+      ]
+    }
+  ]
+}
