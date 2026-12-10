@@ -108,3 +108,134 @@
         height: var(--avatar-mobile-size);
     }
 }
+
+
+/* ========================================
+   Social source identity
+   ======================================== */
+
+.sw-page .sw-source-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.sw-page .sw-source-identity-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sw-page .sw-source-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.sw-page .sw-source-handle {
+  font-size: 12px;
+  line-height: 1.3;
+  opacity: 0.65;
+  overflow-wrap: anywhere;
+}
+
+
+/* ========================================
+   Social source avatar
+   ======================================== */
+
+.sw-page .social-source-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+  overflow: hidden;
+
+  background: #34313d;
+}
+
+.sw-page .social-source-avatar-image {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  max-width: 100%;
+  max-height: 100%;
+
+  object-fit: cover;
+  object-position: center;
+
+  border-radius: 50%;
+}
+
+.sw-page .social-source-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  height: 100%;
+
+  color: #ffffff;
+  background: #544369;
+
+  font-size: 16px;
+  font-weight: 600;
+
+  border-radius: 50%;
+}
+
+
+/* ========================================
+   Social card header alignment
+   ======================================== */
+
+.sw-page .sw-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sw-page .sw-card-header .sw-platform {
+  flex-shrink: 0;
+}
+
+.sw-page .sw-card-header .sw-date {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.sw-page .sw-card-header .sw-health {
+  flex-shrink: 0;
+}
+
+
+/* ========================================
+   Responsive layout
+   ======================================== */
+
+@media (max-width: 600px) {
+
+  .sw-page .sw-card-header {
+    gap: 8px;
+  }
+
+  .sw-page .sw-source-identity {
+    flex-basis: 100%;
+  }
+
+  .sw-page .sw-card-header .sw-date {
+    margin-left: auto;
+  }
+}

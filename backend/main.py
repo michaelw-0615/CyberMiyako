@@ -13,6 +13,9 @@ from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel, Field
 from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files
 
+# Backend main application for CyberMiyako using FastAPI
+# Run command: python -m uvicorn backend.main:app --reload
+
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")
 MOCK = os.getenv("MOCK_MODE", "true").lower() == "true"

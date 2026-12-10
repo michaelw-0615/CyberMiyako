@@ -1,33 +1,109 @@
+
 {
-  "version": 1,
-  "sources": [
-    {
-      "id": "miyako_youtube",
-      "platform": "youtube",
-      "name": "Miyako",
-      "handle": "@miyako_yumemita",
-      "category": "primary",
-      "enabled": true,
-      "poll_interval_minutes": 15,
-      "event_types": [
-        "new_video",
-        "scheduled_stream",
-        "stream_started",
-        "schedule_changed"
-      ]
-    },
-    {
-      "id": "miyako_x",
-      "platform": "x",
-      "name": "Miyako",
-      "handle": "miyako_yumemita",
-      "category": "primary",
-      "enabled": false,
-      "poll_interval_minutes": 30,
-      "event_types": [
-        "new_post",
-        "official_announcement"
-      ]
-    }
-  ]
+    "version": 1,
+
+    "sources": [
+
+        {
+            "id": "miyako_youtube",
+            "platform": "youtube",
+            "name": "Miyako",
+            "handle": "@miyako_yumemita",
+            "category": "primary",
+            "enabled": true,
+            "poll_interval_minutes": 240,
+            "event_types": [
+                "new_video",
+                "scheduled_stream",
+                "stream_started",
+                "schedule_changed"
+            ]
+        },
+
+        {
+            "id": "miyako_x",
+            "platform": "x",
+            "name": "Miyako",
+            "handle": "miyako_yumemita",
+            "category": "primary",
+            "enabled": true,
+            "poll_interval_minutes": 60,
+            "event_types": [
+                "new_post",
+                "official_announcement"
+            ]
+        },
+
+        {
+            "id": "yuno_x",
+            "platform": "x",
+            "name": "Yuno",
+            "handle": "yuno_yumemita",
+            "category": "secondary",
+            "enabled": true,
+            "poll_interval_minutes": 60,
+            "event_types": [
+                "new_post",
+                "official_announcement"
+            ]
+        },
+
+        {
+            "id": "arale_x",
+            "platform": "x",
+            "name": "Arale",
+            "handle": "arale_yumemita",
+            "category": "secondary",
+            "enabled": true,
+            "poll_interval_minutes": 60,
+            "event_types": [
+                "new_post",
+                "official_announcement"
+            ]
+        },
+
+        {
+            "id": "nonoka_x",
+            "platform": "x",
+            "name": "Nonoka",
+            "handle": "nonoka_yumemita",
+            "category": "secondary",
+            "enabled": true,
+            "poll_interval_minutes": 60,
+            "event_types": [
+                "new_post",
+                "official_announcement"
+            ]
+        },
+
+        {
+            "id": "ritsu_x",
+            "platform": "x",
+            "name": "Ritsu",
+            "handle": "ritsu_yumemita",
+            "category": "secondary",
+            "enabled": true,
+            "poll_interval_minutes": 60,
+            "event_types": [
+                "new_post",
+                "official_announcement"
+            ]
+        },
+
+
+        {
+            "id": "yumemita_x",
+            "platform": "x",
+            "name": "Mugendai MewType",
+            "handle": "BDP_yumemita",
+            "category": "secondary",
+            "enabled": true,
+            "poll_interval_minutes": 60,
+            "event_types": [
+                "new_post",
+                "official_announcement"
+            ]
+        }
+
+    ]
 }
