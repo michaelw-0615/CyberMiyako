@@ -31,6 +31,8 @@ dist-ssr/
 *.sqlite-shm
 *.sqlite-journal
 *.db
+*.db-wal
+*.db-shm
 
 # =========================
 # Logs & Runtime
@@ -63,3 +65,7 @@ data/social/logs/
 # Python
 __pycache__/
 *.pyc
+
+# Runtime logs
+/logs/
+*.log

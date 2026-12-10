@@ -1,5 +1,6 @@
+import { useEffect, useMemo, useState } from "react";
 
-import { useEffect, useState } from "react";
+import SourceAvatar from "./SourceAvatar";
 
 import type {
   SocialDashboard,
@@ -11,22 +12,34 @@ import type {
 import "./social.css";
 
 
+// ========================================
+// Types
+// ========================================
+
 type Tab =
   | "feed"
   | "notifications"
   | "upcoming"
   | "sources";
 
-
 type Props = {
   onUnreadChange?: (count: number) => void;
 };
 
+type NotificationSourceReference =
+  SocialNotification & {
+    source_id?: string | null;
+    item_id?: string | number | null;
+  };
+
+
+// ========================================
+// Constants
+// ========================================
 
 const API_BASE = "/api/social";
 
 const REFRESH_INTERVAL = 30000;
-
 
 const PLATFORM_LABELS: Record<string, string> = {
   youtube: "YouTube",
@@ -35,7 +48,6 @@ const PLATFORM_LABELS: Record<string, string> = {
   rss: "RSS",
   website: "Website",
 };
-
 
 const EVENT_LABELS: Record<string, string> = {
   new_video: "New Video",
@@ -63,7 +75,6 @@ async function request<T>(
   );
 
   if (!response.ok) {
-
     throw new Error(
       `Social Watch API error: ${response.status}`,
     );
@@ -129,6 +140,21 @@ function safeUrl(
 }
 
 
+function normalizeIdentity(
+  value: string | null | undefined,
+): string {
+
+  return (value ?? "")
+    .trim()
+    .replace(/^@/, "")
+    .toLowerCase();
+}
+
+
+// ========================================
+// Platform badge
+// ========================================
+
 function PlatformBadge({
   platform,
 }: {
@@ -144,13 +170,66 @@ function PlatformBadge({
 
 
 // ========================================
+// Shared source identity
+// ========================================
+
+function SourceIdentity({
+  sourceId,
+  author,
+  handle,
+  platform,
+  size = 44,
+}: {
+  sourceId?: string | null;
+  author: string;
+  handle?: string | null;
+  platform: string;
+  size?: number;
+}) {
+
+  return (
+
+    <div className="sw-source-identity">
+
+      <SourceAvatar
+        sourceId={sourceId ?? ""}
+        author={author}
+        platform={platform}
+        size={size}
+      />
+
+      <div className="sw-source-identity-text">
+
+        <strong className="sw-source-name">
+          {author}
+        </strong>
+
+        {handle &&
+         normalizeIdentity(handle) !==
+         normalizeIdentity(author) && (
+
+          <span className="sw-source-handle">
+            {handle}
+          </span>
+        )}
+
+      </div>
+
+    </div>
+  );
+}
+
+
+// ========================================
 // Feed card
 // ========================================
 
 function FeedCard({
   item,
+  source,
 }: {
   item: SocialItem;
+  source?: SocialSource;
 }) {
 
   const url = safeUrl(item.url);
@@ -159,22 +238,31 @@ function FeedCard({
     item.thumbnail_url,
   );
 
+  const author =
+    item.author ||
+    source?.name ||
+    "Unknown source";
+
   return (
 
     <article className="sw-card">
 
       <div className="sw-card-header">
 
+        <SourceIdentity
+          sourceId={item.source_id}
+          author={author}
+          handle={source?.handle}
+          platform={item.platform}
+          size={44}
+        />
+
         <PlatformBadge
           platform={item.platform}
         />
 
-        <strong>{item.author}</strong>
-
         <span className="sw-muted sw-date">
-
           {formatDate(item.published_at)}
-
         </span>
 
       </div>
@@ -184,15 +272,10 @@ function FeedCard({
         {thumbnail && (
 
           <img
-
             className="sw-thumbnail"
-
             src={thumbnail}
-
             alt="Video thumbnail"
-
             loading="lazy"
-
           />
         )}
 
@@ -206,16 +289,12 @@ function FeedCard({
                 `sw-event sw-${item.live_status}`
               }
             >
-
               {item.live_status.toUpperCase()}
-
             </span>
           )}
 
           <h3>
-
             {item.title || "Public update"}
-
           </h3>
 
           {item.scheduled_at &&
@@ -245,9 +324,7 @@ function FeedCard({
           {item.content && (
 
             <p className="sw-description">
-
               {item.content}
-
             </p>
           )}
 
@@ -260,17 +337,11 @@ function FeedCard({
         <div className="sw-card-footer">
 
           <a
-
             href={url}
-
             target="_blank"
-
             rel="noopener noreferrer"
-
           >
-
             View original ↗
-
           </a>
 
         </div>
@@ -286,26 +357,29 @@ function FeedCard({
 // ========================================
 
 function NotificationCard({
-
   item,
-
+  source,
   onToggleRead,
-
   disabled,
-
 }: {
-
   item: SocialNotification;
-
+  source?: SocialSource;
   onToggleRead: () => void;
-
   disabled: boolean;
-
 }) {
 
   const isRead = Boolean(item.is_read);
 
   const url = safeUrl(item.url);
+
+  const author =
+    item.author ||
+    source?.name ||
+    "Unknown source";
+
+  const sourceId =
+    (item as NotificationSourceReference).source_id ||
+    source?.id;
 
   return (
 
@@ -317,19 +391,24 @@ function NotificationCard({
 
       <div className="sw-card-header">
 
+        <SourceIdentity
+          sourceId={sourceId}
+          author={author}
+          handle={source?.handle}
+          platform={item.platform}
+          size={44}
+        />
+
         <PlatformBadge
           platform={item.platform}
         />
 
-        <strong>{item.author}</strong>
-
         <span className="sw-muted sw-date">
-
           {formatDate(item.created_at)}
-
         </span>
 
         {!isRead && (
+
           <span
             className="sw-unread-dot"
             aria-label="Unread"
@@ -350,15 +429,11 @@ function NotificationCard({
       </span>
 
       <h3>
-
         {item.title || item.message}
-
       </h3>
 
       <p className="sw-muted">
-
         {item.message}
-
       </p>
 
       <div className="sw-card-footer">
@@ -366,28 +441,18 @@ function NotificationCard({
         {url && (
 
           <a
-
             href={url}
-
             target="_blank"
-
             rel="noopener noreferrer"
-
           >
-
             View original ↗
-
           </a>
         )}
 
         <button
-
           className="sw-button"
-
           disabled={disabled}
-
           onClick={onToggleRead}
-
         >
 
           {isRead
@@ -452,25 +517,27 @@ function SourceCard({
 
       <div className="sw-card-header">
 
+        <SourceIdentity
+          sourceId={source.id}
+          author={source.name}
+          handle={source.handle}
+          platform={source.platform}
+          size={48}
+        />
+
         <PlatformBadge
           platform={source.platform}
         />
-
-        <strong>{source.name}</strong>
 
         <span
           className={
             `sw-health sw-health-${status.toLowerCase()}`
           }
         >
-
           {status}
-
         </span>
 
       </div>
-
-      <p>{source.handle}</p>
 
       <div className="sw-source-details">
 
@@ -503,9 +570,7 @@ function SourceCard({
       {source.last_error && (
 
         <div className="sw-error">
-
           {source.last_error}
-
         </div>
       )}
 
@@ -519,9 +584,7 @@ function SourceCard({
 // ========================================
 
 export default function SocialWatch({
-
   onUnreadChange,
-
 }: Props) {
 
   const [data, setData] =
@@ -548,6 +611,129 @@ export default function SocialWatch({
   const [busy, setBusy] =
     useState(false);
 
+
+  // ========================================
+  // Source lookup
+  // ========================================
+
+  const sourceMap = useMemo(() => {
+
+    const map = new Map<string, SocialSource>();
+
+    for (const source of data?.sources ?? []) {
+
+      map.set(
+        String(source.id),
+        source,
+      );
+    }
+
+    return map;
+
+  }, [data?.sources]);
+
+
+  // ========================================
+  // Social item lookup
+  // ========================================
+
+  const itemMap = useMemo(() => {
+
+    const map = new Map<string, SocialItem>();
+
+    for (const item of data?.feed ?? []) {
+
+      map.set(
+        String(item.id),
+        item,
+      );
+    }
+
+    for (const item of data?.upcoming ?? []) {
+
+      map.set(
+        String(item.id),
+        item,
+      );
+    }
+
+    return map;
+
+  }, [data?.feed, data?.upcoming]);
+
+
+  // ========================================
+  // Resolve notification source
+  // ========================================
+
+  function resolveNotificationSource(
+    notification: SocialNotification,
+  ): SocialSource | undefined {
+
+    const reference =
+      notification as NotificationSourceReference;
+
+    // Priority 1: Source ID returned by backend
+
+    if (reference.source_id) {
+
+      return sourceMap.get(
+        String(reference.source_id),
+      );
+    }
+
+
+    // Priority 2: Linked social item
+
+    if (reference.item_id != null) {
+
+      const linkedItem = itemMap.get(
+        String(reference.item_id),
+      );
+
+      if (linkedItem) {
+
+        return sourceMap.get(
+          String(linkedItem.source_id),
+        );
+      }
+    }
+
+
+    // Priority 3: Exact platform and author match
+
+    const author = normalizeIdentity(
+      notification.author,
+    );
+
+    if (!author) {
+      return undefined;
+    }
+
+    const matches = (data?.sources ?? []).filter(
+      (source) => (
+
+        source.platform === notification.platform &&
+
+        (
+          normalizeIdentity(source.name) === author ||
+          normalizeIdentity(source.handle) === author
+        )
+      ),
+    );
+
+    // Avoid assigning an incorrect avatar
+    // when multiple sources have the same name.
+
+    return matches.length === 1
+      ? matches[0]
+      : undefined;
+  }
+
+
+  // ========================================
+  // Automatic refresh
+  // ========================================
 
   useEffect(() => {
 
@@ -620,6 +806,10 @@ export default function SocialWatch({
   }, [onUnreadChange]);
 
 
+  // ========================================
+  // Manual refresh
+  // ========================================
+
   async function refreshNow() {
 
     setRefreshing(true);
@@ -654,6 +844,10 @@ export default function SocialWatch({
   }
 
 
+  // ========================================
+  // Toggle notification read status
+  // ========================================
+
   async function toggleRead(
     item: SocialNotification,
   ) {
@@ -667,17 +861,12 @@ export default function SocialWatch({
       await request(
         `/notifications/${item.id}/read`,
         {
-
           method: "PATCH",
-
           headers: {
             "Content-Type": "application/json",
           },
-
           body: JSON.stringify({
-
             is_read: !Boolean(item.is_read),
-
           }),
         },
       );
@@ -698,6 +887,10 @@ export default function SocialWatch({
     }
   }
 
+
+  // ========================================
+  // Mark all notifications as read
+  // ========================================
 
   async function markAllRead() {
 
@@ -730,6 +923,10 @@ export default function SocialWatch({
     }
   }
 
+
+  // ========================================
+  // Platform filtering
+  // ========================================
 
   const matchesPlatform = (
     item: { platform: string },
@@ -775,7 +972,10 @@ export default function SocialWatch({
     label: string;
   }[] = [
 
-    { id: "feed", label: "Feed" },
+    {
+      id: "feed",
+      label: "Feed",
+    },
 
     {
       id: "notifications",
@@ -793,6 +993,10 @@ export default function SocialWatch({
     },
   ];
 
+
+  // ========================================
+  // Page rendering
+  // ========================================
 
   return (
 
@@ -813,13 +1017,9 @@ export default function SocialWatch({
           </div>
 
           <button
-
             className="sw-button"
-
             disabled={refreshing || busy}
-
             onClick={refreshNow}
-
           >
 
             {refreshing
@@ -830,14 +1030,18 @@ export default function SocialWatch({
 
         </header>
 
+
+        {/* Error message */}
+
         {error && (
 
           <div role="alert" className="sw-error">
-
             {error}
-
           </div>
         )}
+
+
+        {/* Dashboard statistics */}
 
         {data && (
 
@@ -848,9 +1052,7 @@ export default function SocialWatch({
               <span>Unread</span>
 
               <strong className="sw-accent">
-
                 {data.unread_count}
-
               </strong>
 
             </div>
@@ -860,9 +1062,7 @@ export default function SocialWatch({
               <span>Sources</span>
 
               <strong>
-
                 {data.enabled_sources}
-
               </strong>
 
             </div>
@@ -872,9 +1072,7 @@ export default function SocialWatch({
               <span>Upcoming</span>
 
               <strong>
-
                 {data.upcoming_count}
-
               </strong>
 
             </div>
@@ -884,9 +1082,7 @@ export default function SocialWatch({
               <span>Live Now</span>
 
               <strong>
-
                 {data.live_count}
-
               </strong>
 
             </div>
@@ -894,14 +1090,15 @@ export default function SocialWatch({
           </div>
         )}
 
+
+        {/* Navigation tabs */}
+
         <nav className="sw-tabs">
 
           {tabs.map((item) => (
 
             <button
-
               key={item.id}
-
               className={
                 `sw-tab ${
                   tab === item.id
@@ -909,9 +1106,7 @@ export default function SocialWatch({
                     : ""
                 }`
               }
-
               onClick={() => setTab(item.id)}
-
             >
 
               {item.label}
@@ -920,9 +1115,7 @@ export default function SocialWatch({
                Boolean(data?.unread_count) && (
 
                 <span className="sw-count">
-
                   {data?.unread_count}
-
                 </span>
               )}
 
@@ -931,18 +1124,17 @@ export default function SocialWatch({
 
         </nav>
 
+
+        {/* Filter toolbar */}
+
         <div className="sw-toolbar">
 
           <select
-
             aria-label="Filter by platform"
-
             value={platform}
-
             onChange={(event) =>
               setPlatform(event.target.value)
             }
-
           >
 
             <option value="all">
@@ -953,7 +1145,9 @@ export default function SocialWatch({
               YouTube
             </option>
 
-            <option value="x">X</option>
+            <option value="x">
+              X
+            </option>
 
             <option value="instagram">
               Instagram
@@ -968,17 +1162,13 @@ export default function SocialWatch({
               <label className="sw-checkbox">
 
                 <input
-
                   type="checkbox"
-
                   checked={unreadOnly}
-
                   onChange={(event) =>
                     setUnreadOnly(
                       event.target.checked,
                     )
                   }
-
                 />
 
                 Unread only
@@ -986,20 +1176,14 @@ export default function SocialWatch({
               </label>
 
               <button
-
                 className="sw-button"
-
                 disabled={
                   busy ||
                   !data?.unread_count
                 }
-
                 onClick={markAllRead}
-
               >
-
                 Mark all read
-
               </button>
 
             </>
@@ -1007,18 +1191,25 @@ export default function SocialWatch({
 
         </div>
 
+
+        {/* Loading state */}
+
         {loading && !data && (
 
           <div className="sw-empty">
-
             Loading Social Watch...
-
           </div>
         )}
+
+
+        {/* Main content */}
 
         {!loading && data && (
 
           <div className="sw-feed">
+
+
+            {/* Feed */}
 
             {tab === "feed" && (
 
@@ -1027,54 +1218,54 @@ export default function SocialWatch({
                 ? feed.map((item) => (
 
                     <FeedCard
-
                       key={item.id}
-
                       item={item}
-
+                      source={sourceMap.get(
+                        String(item.source_id),
+                      )}
                     />
                   ))
 
                 : (
+
                     <div className="sw-empty">
-
                       No public updates found.
-
                     </div>
                   )
             )}
+
+
+            {/* Notifications */}
 
             {tab === "notifications" && (
 
               notifications.length > 0
 
-                ? notifications.map(
-                    (item) => (
+                ? notifications.map((item) => (
 
-                      <NotificationCard
-
-                        key={item.id}
-
-                        item={item}
-
-                        disabled={busy || refreshing}
-
-                        onToggleRead={() =>
-                          toggleRead(item)
-                        }
-
-                      />
-                    )
-                  )
+                    <NotificationCard
+                      key={item.id}
+                      item={item}
+                      source={
+                        resolveNotificationSource(item)
+                      }
+                      disabled={busy || refreshing}
+                      onToggleRead={() =>
+                        toggleRead(item)
+                      }
+                    />
+                  ))
 
                 : (
+
                     <div className="sw-empty">
-
                       No matching notifications.
-
                     </div>
                   )
             )}
+
+
+            {/* Upcoming livestreams */}
 
             {tab === "upcoming" && (
 
@@ -1083,15 +1274,16 @@ export default function SocialWatch({
                 ? upcoming.map((item) => (
 
                     <FeedCard
-
                       key={item.id}
-
                       item={item}
-
+                      source={sourceMap.get(
+                        String(item.source_id),
+                      )}
                     />
                   ))
 
                 : (
+
                     <div className="sw-empty">
 
                       No upcoming or active
@@ -1101,6 +1293,9 @@ export default function SocialWatch({
                   )
             )}
 
+
+            {/* Monitored sources */}
+
             {tab === "sources" && (
 
               sources.length > 0
@@ -1108,25 +1303,24 @@ export default function SocialWatch({
                 ? sources.map((source) => (
 
                     <SourceCard
-
                       key={source.id}
-
                       source={source}
-
                     />
                   ))
 
                 : (
+
                     <div className="sw-empty">
-
                       No configured sources.
-
                     </div>
                   )
             )}
 
           </div>
         )}
+
+
+        {/* Footer */}
 
         <footer className="sw-page-footer">
 
