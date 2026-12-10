@@ -1583,7 +1583,8 @@ function App() {
                     style={{
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
+                        textAlign: 'center',
+                        justifyContent: 'center',
                         gap: 6
                     }}
 
