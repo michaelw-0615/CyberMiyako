@@ -69,3 +69,8 @@ __pycache__/
 # Runtime logs
 /logs/
 *.log
+data/social/*.lock
+data/social/*.bak
+
+# Future patches
+*.patch

@@ -102,3 +102,9 @@ INSTAGRAM_ACCESS_TOKEN = os.getenv(
     "INSTAGRAM_ACCESS_TOKEN",
     "",
 )
+
+X_INITIAL_FETCH_LIMIT = int(os.getenv("X_INITIAL_FETCH_LIMIT", "10"))
+X_INCREMENTAL_FETCH_LIMIT = int(os.getenv("X_INCREMENTAL_FETCH_LIMIT", "100"))
+X_MAX_PAGES_PER_POLL = int(os.getenv("X_MAX_PAGES_PER_POLL", "5"))
+if not (5 <= X_INITIAL_FETCH_LIMIT <= 100 and 5 <= X_INCREMENTAL_FETCH_LIMIT <= 100 and X_MAX_PAGES_PER_POLL >= 1):
+    raise ValueError("Invalid X polling configuration.")

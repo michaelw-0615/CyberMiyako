@@ -64,6 +64,9 @@ class SocialItem:
     language: Optional[str] = None
 
     raw_json: Optional[str] = None
+    media_json: str = "[]"
+    references_json: str = "[]"
+    metadata_json: str = "{}"
 
     def __post_init__(self):
 

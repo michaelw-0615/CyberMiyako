@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files
 
 # Backend main application for CyberMiyako using FastAPI
-# Run command: python -m uvicorn backend.main:app --reload
+# In /backend, run command: python -m uvicorn main:app --reload
 
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")

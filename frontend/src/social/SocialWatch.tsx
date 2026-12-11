@@ -1,3 +1,4 @@
+import MediaGallery from "./MediaGallery";
 import { useEffect, useMemo, useState } from "react";
 
 import SourceAvatar from "./SourceAvatar";
@@ -269,7 +270,7 @@ function FeedCard({
 
       <div className="sw-card-body">
 
-        {thumbnail && (
+        {thumbnail && item.platform !== "x" && (
 
           <img
             className="sw-thumbnail"
@@ -293,9 +294,7 @@ function FeedCard({
             </span>
           )}
 
-          <h3>
-            {item.title || "Public update"}
-          </h3>
+          {item.title && <h3>{item.title}</h3>}
 
           {item.scheduled_at &&
            item.live_status === "upcoming" && (
@@ -327,6 +326,14 @@ function FeedCard({
               {item.content}
             </p>
           )}
+          <MediaGallery key={item.id} media={item.media} originalUrl={url || ""} />
+          {item.references?.map((reference) => (
+            <div className="sw-reference" key={reference.id}>
+              <small>Referenced post</small>
+              <p>{reference.text}</p>
+              <a href={`https://x.com/i/web/status/${encodeURIComponent(reference.id)}`} target="_blank" rel="noopener noreferrer">View referenced post</a>
+            </div>
+          ))}
 
         </div>
 
@@ -1294,6 +1301,32 @@ export default function SocialWatch({
             )}
 
 
+            {tab === "upcoming" && (platform === "all" || platform === "x") && (
+              <section>
+                <h3>Announced Events</h3>
+                {!(data?.events?.length) && <div className="sw-empty">No upcoming announced events.</div>}
+                {data?.events?.map(event => (
+                  <article className="sw-card" key={event.id}>
+                    <div className="sw-card-header">
+                      <strong>{event.title}</strong>
+                      <span className="sw-health sw-health-stale">Extracted</span>
+                    </div>
+                    <div>{formatDate(event.scheduled_at)}</div>
+                    <p className="sw-description">{event.evidence_text}</p>
+                    {safeUrl(event.source_url) && <a href={safeUrl(event.source_url)} target="_blank" rel="noopener noreferrer">View source post ↗</a>}
+                  </article>
+                ))}
+              </section>
+            )}
+            {tab === "sources" && data?.worker && (
+              <article className="sw-card">
+                <div className="sw-card-header">
+                  <strong>Social Watch Worker</strong>
+                  <span className="sw-worker-state">{data.worker.status}</span>
+                </div>
+                <div className="sw-muted">Last heartbeat: {data.worker.heartbeat_age_seconds == null ? "Never" : `${data.worker.heartbeat_age_seconds}s ago`}</div>
+              </article>
+            )}
             {/* Monitored sources */}
 
             {tab === "sources" && (

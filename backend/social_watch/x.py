@@ -7,11 +7,15 @@ and normalizes them into SocialItem objects.
 """
 
 import re
+import json
+import time
+from email.utils import parsedate_to_datetime
 
 import requests
 
 from .config import (
     X_BEARER_TOKEN,
+    X_INITIAL_FETCH_LIMIT, X_INCREMENTAL_FETCH_LIMIT, X_MAX_PAGES_PER_POLL,
     SOCIAL_HTTP_TIMEOUT_SECONDS,
 )
 
@@ -28,11 +32,11 @@ from .models import SocialItem
 
 X_API_BASE_URL = "https://api.x.com/2"
 
-INITIAL_FETCH_LIMIT = 10
+INITIAL_FETCH_LIMIT = X_INITIAL_FETCH_LIMIT
 
-INCREMENTAL_FETCH_LIMIT = 100
+INCREMENTAL_FETCH_LIMIT = X_INCREMENTAL_FETCH_LIMIT
 
-MAX_PAGES_PER_POLL = 5
+MAX_PAGES_PER_POLL = X_MAX_PAGES_PER_POLL
 
 
 # ========================================
@@ -52,7 +56,29 @@ class XPermissionError(XAPIError):
 
 
 class XRateLimitError(XAPIError):
+    def __init__(self, message, retry_after=3600):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+class XCreditsError(XAPIError):
     pass
+
+def get_retry_delay(headers):
+    delays = []
+    for key in ("Retry-After", "x-rate-limit-reset"):
+        value = headers.get(key)
+        if not value:
+            continue
+        try:
+            number = int(value)
+            delays.append(number if key == "Retry-After" else number - time.time())
+        except ValueError:
+            try:
+                delays.append(parsedate_to_datetime(value).timestamp() - time.time())
+            except (ValueError, TypeError, OverflowError):
+                pass
+    return max(60, int(max(delays, default=3600)) + 5)
+
 
 
 class XPaginationError(XAPIError):
@@ -120,10 +146,13 @@ def x_api_get(
             "X API access is forbidden."
         )
 
+    if response.status_code == 402:
+        raise XCreditsError("X API billing access unavailable.")
+
     if response.status_code == 429:
 
         raise XRateLimitError(
-            "X API rate limit reached."
+            "X API rate limit reached.", retry_after=get_retry_delay(response.headers)
         )
 
     if response.status_code != 200:
@@ -268,10 +297,10 @@ def normalize_post(
         post["id"]
     )
 
-    content = post.get(
-        "text",
-        "",
-    )
+    note = post.get("note_tweet") or {}
+    content = note.get("text") or post.get("text") or ""
+    media = post.get("_media", [])
+    refs = post.get("_references", post.get("referenced_tweets", []))
 
     return SocialItem(
 
@@ -304,7 +333,10 @@ def normalize_post(
             "lang"
         ),
 
-        raw_json=None,
+        raw_json=json.dumps(post, ensure_ascii=False, sort_keys=True),
+        media_json=json.dumps(media, ensure_ascii=False, sort_keys=True),
+        references_json=json.dumps(refs, ensure_ascii=False, sort_keys=True),
+        metadata_json=json.dumps({"entities": note.get("entities") or post.get("entities") or {}, "has_long_text": bool(note.get("text"))}, ensure_ascii=False, sort_keys=True),
 
     )
 
@@ -327,7 +359,9 @@ def get_recent_posts(
         ),
 
         "tweet.fields":
-            "created_at,lang",
+            "created_at,lang,attachments,referenced_tweets,entities,note_tweet",
+        "expansions": "attachments.media_keys,referenced_tweets.id",
+        "media.fields": "media_key,type,url,preview_image_url,width,height,alt_text,duration_ms",
 
         "exclude":
             "retweets,replies",
@@ -360,9 +394,18 @@ def get_recent_posts(
 
         )
 
-        posts.extend(
-            result.get("data") or []
-        )
+        includes = result.get("includes") or {}
+        media = {m["media_key"]: m for m in includes.get("media", [])}
+        refs = {str(t["id"]): t for t in includes.get("tweets", [])}
+        for raw in result.get("data") or []:
+            post = dict(raw)
+            keys = (post.get("attachments") or {}).get("media_keys", [])
+            post["_media"] = [media[k] for k in keys if k in media]
+            post["_references"] = [
+                {**r, "text": (refs.get(str(r["id"])) or {}).get("text", "")}
+                for r in post.get("referenced_tweets", [])
+            ]
+            posts.append(post)
 
         # First poll intentionally imports
         # only a limited recent baseline.
