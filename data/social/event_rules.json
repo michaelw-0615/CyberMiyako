@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "timezone": "Asia/Tokyo",
+  "announcement_keywords": ["お知らせ", "告知", "決定", "予定", "開催", "配信します", "announcement", "scheduled"],
+  "event_types": {
+    "livestream": ["配信", "生放送", "livestream"],
+    "concert": ["単独ライブ", "ワンマン", "公演", "concert"],
+    "release": ["発売", "リリース", "release"],
+    "merchandise": ["グッズ", "merchandise"]
+  }
+}

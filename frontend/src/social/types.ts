@@ -16,6 +16,9 @@ export type LiveStatus =
 
 
 export interface SocialItem {
+  media?: SocialMedia[];
+  references?: SocialReference[];
+  metadata?: Record<string, unknown>;
 
   id: number;
 
@@ -114,6 +117,8 @@ export interface SocialSource {
 
 
 export interface SocialDashboard {
+  worker?: WorkerState;
+  events?: SocialEvent[];
 
   unread_count: number;
 
@@ -130,4 +135,21 @@ export interface SocialDashboard {
   upcoming: SocialItem[];
 
   sources: SocialSource[];
+}
+
+export interface SocialMedia {
+  media_key?: string;
+  type: string;
+  url?: string | null;
+  preview_image_url?: string | null;
+  alt_text?: string | null;
+}
+export interface SocialReference { id: string; type: string; text?: string }
+export interface WorkerState { status: string; heartbeat_age_seconds?: number }
+export interface SocialEvent {
+  id: number;
+  title: string;
+  scheduled_at: string;
+  evidence_text: string;
+  source_url?: string;
 }
