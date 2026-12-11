@@ -19,6 +19,83 @@
                 "schedule_changed"
             ]
         },
+        {
+            "id": "arale_youtube",
+            "platform": "youtube",
+            "name": "Arale",
+            "handle": "@arale_yumemita",
+            "category": "secondary",
+            "enabled": true,
+            "poll_interval_minutes": 480,
+            "event_types": [
+                "new_video",
+                "scheduled_stream",
+                "stream_started",
+                "schedule_changed"
+            ]
+        },
+        {
+            "id": "nonoka_youtube",
+            "platform": "youtube",
+            "name": "Nonoka",
+            "handle": "@nonoka_yumemita",
+            "category": "secondary",
+            "enabled": true,
+            "poll_interval_minutes": 480,
+            "event_types": [
+                "new_video",
+                "scheduled_stream",
+                "stream_started",
+                "schedule_changed"
+            ]
+        },
+        {
+            "id": "ritsu_youtube",
+            "platform": "youtube",
+            "name": "Ritsu",
+            "handle": "@ritsu_yumemita",
+            "category": "secondary",
+            "enabled": true,
+            "poll_interval_minutes": 480,
+            "event_types": [
+                "new_video",
+                "scheduled_stream",
+                "stream_started",
+                "schedule_changed"
+            ]
+        },
+        {
+            "id": "yuno_youtube",
+            "platform": "youtube",
+            "name": "Yuno",
+            "handle": "@yuno_yumemita",
+            "category": "secondary",
+            "enabled": true,
+            "poll_interval_minutes": 480,
+            "event_types": [
+                "new_video",
+                "scheduled_stream",
+                "stream_started",
+                "schedule_changed"
+            ]
+        },
+        {
+            "id": "yumemita_youtube",
+            "platform": "youtube",
+            "name": "Mugendai MewType",
+            "handle": "@BDP_yumemita",
+            "category": "secondary",
+            "enabled": true,
+            "poll_interval_minutes": 480,
+            "event_types": [
+                "new_video",
+                "scheduled_stream",
+                "stream_started",
+                "schedule_changed"
+            ]
+        },
+
+
 
         {
             "id": "miyako_x",
