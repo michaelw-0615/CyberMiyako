@@ -537,3 +537,5 @@
 .sw-worker-state { text-transform:capitalize; }
 /* Rich feed posts must not be silently truncated. */
 .sw-card .sw-description { display:block; overflow:visible; -webkit-line-clamp:unset; }
+.sw-toolbar { flex-wrap:wrap; }
+.sw-toolbar input { background:var(--sw-card); color:inherit; border:1px solid #82769466; border-radius:7px; padding:8px; max-width:100%; }

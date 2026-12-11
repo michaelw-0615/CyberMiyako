@@ -11,6 +11,7 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import SocialWatch from './social/SocialWatch';
+import { useDesktopAlerts } from './social/desktopAlerts';
 
 // @ts-ignore CSS is loaded by the frontend bundler.
 import './style.css';
@@ -574,6 +575,7 @@ function MessageView({
 // ============================================================
 
 function App() {
+    useDesktopAlerts();
 
     // --------------------------------------------------------
     // 8.1 Chat states

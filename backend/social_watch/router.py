@@ -190,6 +190,10 @@ def social_dashboard():
 def social_feed(
 
     platform: Optional[str] = None,
+    q: Optional[str] = Query(default=None, max_length=200),
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    event_type: Optional[str] = None,
 
     source_id: Optional[str] = None,
 
@@ -206,6 +210,15 @@ def social_feed(
 
 ):
 
+    from datetime import date
+    try:
+        for value in (date_from, date_to):
+            if value:
+                date.fromisoformat(value)
+        if date_from and date_to and date_from > date_to:
+            raise ValueError()
+    except ValueError:
+        raise HTTPException(422, "Invalid date range. Use YYYY-MM-DD.")
     return get_social_feed(
 
         platform=platform,
@@ -215,6 +228,7 @@ def social_feed(
         limit=limit,
 
         offset=offset,
+        q=q, date_from=date_from, date_to=date_to, event_type=event_type,
     )
 
 
@@ -338,8 +352,19 @@ def social_worker_status():
 
 @router.get("/events")
 def social_events(limit: int = Query(default=50, ge=1, le=200)):
-    from .database import utc_now
+    from .event_matcher import grouped_events
+    return grouped_events(limit)
+
+@router.get("/desktop-alerts")
+def desktop_alerts(after: Optional[int] = Query(default=None, ge=0)):
+    """Without a cursor, initialize at the current high-water mark."""
     with database_connection() as conn:
-        rows = conn.execute("""SELECT e.*, (SELECT s.url FROM social_event_sources es JOIN social_items s ON s.id=es.item_id WHERE es.event_id=e.id LIMIT 1) AS source_url
-            FROM social_events e WHERE e.status='extracted' AND e.scheduled_at>=? ORDER BY e.scheduled_at LIMIT ?""", (utc_now(),limit)).fetchall()
-        return [dict(row) for row in rows]
+        if after is None:
+            cursor = conn.execute("SELECT COALESCE(MAX(id),0) FROM notifications").fetchone()[0]
+            return {"cursor":cursor,"alerts":[]}
+        rows = conn.execute("""SELECT n.id,n.event_type,n.message,s.url FROM notifications n
+            JOIN social_items s ON s.id=n.item_id
+            WHERE n.id>? ORDER BY n.id LIMIT 200""", (after,)).fetchall()
+        important = {"scheduled_stream","schedule_changed","stream_started","stream_ended"}
+        return {"cursor":rows[-1]["id"] if rows else after,
+                "alerts":[dict(r) for r in rows if r["event_type"] in important]}

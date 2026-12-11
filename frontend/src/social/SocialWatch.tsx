@@ -1,3 +1,4 @@
+import { useDesktopAlertSettings } from "./desktopAlerts";
 import MediaGallery from "./MediaGallery";
 import { useEffect, useMemo, useState } from "react";
 
@@ -594,6 +595,17 @@ export default function SocialWatch({
   onUnreadChange,
 }: Props) {
 
+  const alerts = useDesktopAlertSettings();
+  const [query,setQuery] = useState("");
+  const [sourceFilter,setSourceFilter] = useState("");
+  const [dateFrom,setDateFrom] = useState("");
+  const [dateTo,setDateTo] = useState("");
+  const [eventType,setEventType] = useState("");
+  const [page,setPage] = useState(0);
+  const [filteredFeed,setFilteredFeed] = useState<SocialItem[]>([]);
+  const [feedBusy,setFeedBusy] = useState(true);
+  const [feedError,setFeedError] = useState("");
+  const PAGE_SIZE = 30;
   const [data, setData] =
     useState<SocialDashboard | null>(null);
 
@@ -944,9 +956,30 @@ export default function SocialWatch({
   );
 
 
-  const feed = data?.feed.filter(
-    matchesPlatform,
-  ) ?? [];
+  useEffect(() => {
+    if (tab !== "feed") return;
+    const controller = new AbortController();
+    setFeedBusy(true);
+    setFeedError("");
+    const params = new URLSearchParams({limit:String(PAGE_SIZE),offset:String(page*PAGE_SIZE)});
+    if (platform !== "all") params.set("platform",platform);
+    if (sourceFilter) params.set("source_id",sourceFilter);
+    if (query.trim()) params.set("q",query.trim());
+    if (dateFrom) params.set("date_from",dateFrom);
+    if (dateTo) params.set("date_to",dateTo);
+    if (eventType) params.set("event_type",eventType);
+    const timer = window.setTimeout(() => {
+      request<SocialItem[]>("/feed?"+params,{signal:controller.signal}).then(items => {
+        if (!controller.signal.aborted) setFilteredFeed(items);
+      }).catch(err => {
+        if (!controller.signal.aborted) setFeedError(err.message);
+      }).finally(() => {
+        if (!controller.signal.aborted) setFeedBusy(false);
+      });
+    },250);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  },[tab,platform,sourceFilter,query,dateFrom,dateTo,eventType,page,data]);
+  const feed = filteredFeed;
 
 
   const notifications =
@@ -1140,7 +1173,7 @@ export default function SocialWatch({
             aria-label="Filter by platform"
             value={platform}
             onChange={(event) =>
-              setPlatform(event.target.value)
+              { setPlatform(event.target.value); setSourceFilter(""); setPage(0); }
             }
           >
 
@@ -1162,7 +1195,22 @@ export default function SocialWatch({
 
           </select>
 
+          {tab === "feed" && <>
+            <input aria-label="Search posts" placeholder="Search posts" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/>
+            <select aria-label="Filter by account" value={sourceFilter} onChange={e=>{setSourceFilter(e.target.value);setPage(0);}}>
+              <option value="">All accounts</option>
+              {sources.map(s=><option key={s.id} value={s.id}>{s.name} · {s.platform}</option>)}
+            </select>
+            <select aria-label="Filter by event type" value={eventType} onChange={e=>{setEventType(e.target.value);setPage(0);}}>
+              <option value="">All event types</option>
+              {Object.entries({...EVENT_LABELS,livestream:"Announced livestream",concert:"Concert",release:"Release",merchandise:"Merchandise"}).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+            </select>
+            <label>From (UTC) <input type="date" value={dateFrom} onChange={e=>{setDateFrom(e.target.value);setPage(0);}}/></label>
+            <label>To (UTC) <input type="date" value={dateTo} onChange={e=>{setDateTo(e.target.value);setPage(0);}}/></label>
+            <button className="sw-button" onClick={()=>{setQuery("");setSourceFilter("");setDateFrom("");setDateTo("");setEventType("");setPage(0);}}>Clear filters</button>
+          </>}
           {tab === "notifications" && (
+
 
             <>
 
@@ -1220,7 +1268,7 @@ export default function SocialWatch({
 
             {tab === "feed" && (
 
-              feed.length > 0
+              feedBusy ? <div className="sw-empty">Loading posts...</div> : feedError ? <div className="sw-error">{feedError}</div> : feed.length > 0
 
                 ? feed.map((item) => (
 
@@ -1242,6 +1290,11 @@ export default function SocialWatch({
             )}
 
 
+            {tab === "feed" && !feedBusy && !feedError && <div className="sw-toolbar">
+              <button className="sw-button" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</button>
+              <span>Page {page+1}</span>
+              <button className="sw-button" disabled={feed.length<PAGE_SIZE} onClick={()=>setPage(p=>p+1)}>Next</button>
+            </div>}
             {/* Notifications */}
 
             {tab === "notifications" && (
@@ -1280,13 +1333,18 @@ export default function SocialWatch({
 
                 ? upcoming.map((item) => (
 
-                    <FeedCard
-                      key={item.id}
+                    <div key={item.id}><FeedCard
                       item={item}
                       source={sourceMap.get(
                         String(item.source_id),
                       )}
                     />
+                    {data?.events?.filter(e => e.youtube_item_id === item.id).map(e => <div className="sw-reference" key={e.event_key}>
+                      <strong>Related announcements</strong>
+                      {e.schedule_conflict && <p>Schedule differs from YouTube. Check original sources.</p>}
+                      {e.sources?.map(s => <div key={s.url}><a href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer">{s.author} · View source</a></div>)}
+                    </div>)}
+                    </div>
                   ))
 
                 : (
@@ -1304,20 +1362,27 @@ export default function SocialWatch({
             {tab === "upcoming" && (platform === "all" || platform === "x") && (
               <section>
                 <h3>Announced Events</h3>
-                {!(data?.events?.length) && <div className="sw-empty">No upcoming announced events.</div>}
-                {data?.events?.map(event => (
-                  <article className="sw-card" key={event.id}>
+                {!data?.events?.some(event => !upcoming.some(item => item.id === event.youtube_item_id)) && <div className="sw-empty">No upcoming announced events.</div>}
+                {data?.events?.filter(event => !upcoming.some(item => item.id === event.youtube_item_id)).map(event => (
+                  <article className="sw-card" key={event.event_key}>
                     <div className="sw-card-header">
                       <strong>{event.title}</strong>
                       <span className="sw-health sw-health-stale">Extracted</span>
                     </div>
                     <div>{formatDate(event.scheduled_at)}</div>
                     <p className="sw-description">{event.evidence_text}</p>
-                    {safeUrl(event.source_url) && <a href={safeUrl(event.source_url)} target="_blank" rel="noopener noreferrer">View source post ↗</a>}
+                    {event.schedule_conflict && <p>Conflicting announcement times. Check original sources.</p>}
+                    {event.sources?.map(s => <div key={s.url}><a href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer">{s.author} · View source</a></div>)}
                   </article>
                 ))}
               </section>
             )}
+            {tab === "sources" && <article className="sw-card">
+              <strong>Desktop notifications</strong>
+              <p className="sw-muted">Important livestream updates while this application is open.</p>
+              <button className="sw-button" disabled={alerts.busy || !alerts.supported} onClick={()=>void alerts.toggle()}>{alerts.active ? "Disable desktop alerts" : "Enable desktop alerts"}</button>
+              <p>{alerts.supported ? alerts.message : "Desktop notifications are unavailable in this browser."}</p>
+            </article>}
             {tab === "sources" && data?.worker && (
               <article className="sw-card">
                 <div className="sw-card-header">

@@ -147,6 +147,10 @@ export interface SocialMedia {
 export interface SocialReference { id: string; type: string; text?: string }
 export interface WorkerState { status: string; heartbeat_age_seconds?: number }
 export interface SocialEvent {
+  event_key: string;
+  youtube_item_id?: number | null;
+  schedule_conflict?: boolean;
+  sources?: {url:string; author:string}[];
   id: number;
   title: string;
   scheduled_at: string;
