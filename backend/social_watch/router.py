@@ -177,6 +177,8 @@ def social_dashboard():
         "upcoming": upcoming,
 
         "sources": sources,
+        "worker": social_worker_status(),
+        "events": social_events(50),
     }
 
 
@@ -328,3 +330,16 @@ def social_sources():
 def social_status():
 
     return get_source_statuses()
+
+@router.get("/worker-status")
+def social_worker_status():
+    from .worker_runtime import get_worker_state
+    return get_worker_state()
+
+@router.get("/events")
+def social_events(limit: int = Query(default=50, ge=1, le=200)):
+    from .database import utc_now
+    with database_connection() as conn:
+        rows = conn.execute("""SELECT e.*, (SELECT s.url FROM social_event_sources es JOIN social_items s ON s.id=es.item_id WHERE es.event_id=e.id LIMIT 1) AS source_url
+            FROM social_events e WHERE e.status='extracted' AND e.scheduled_at>=? ORDER BY e.scheduled_at LIMIT ?""", (utc_now(),limit)).fetchall()
+        return [dict(row) for row in rows]

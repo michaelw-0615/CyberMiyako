@@ -25,7 +25,9 @@ from .models import (
 )
 
 
-SCHEMA_VERSION = 1
+from .migrations import LATEST_SCHEMA_VERSION, run_migrations
+
+SCHEMA_VERSION = LATEST_SCHEMA_VERSION
 
 
 # ========================================
@@ -109,237 +111,240 @@ def initialize_database():
 
         conn.execute("PRAGMA journal_mode = WAL")
 
-        conn.executescript(
-            """
-            BEGIN IMMEDIATE;
+        if version == 0:
+            conn.executescript(
+                """
+                BEGIN IMMEDIATE;
 
-            CREATE TABLE IF NOT EXISTS sources (
+                CREATE TABLE IF NOT EXISTS sources (
 
-                id TEXT PRIMARY KEY,
+                    id TEXT PRIMARY KEY,
 
-                platform TEXT NOT NULL,
+                    platform TEXT NOT NULL,
 
-                name TEXT NOT NULL,
+                    name TEXT NOT NULL,
 
-                handle TEXT NOT NULL,
+                    handle TEXT NOT NULL,
 
-                platform_account_id TEXT,
+                    platform_account_id TEXT,
 
-                category TEXT NOT NULL
-                    DEFAULT 'primary',
+                    category TEXT NOT NULL
+                        DEFAULT 'primary',
 
-                enabled INTEGER NOT NULL
-                    DEFAULT 1
-                    CHECK(enabled IN (0, 1)),
+                    enabled INTEGER NOT NULL
+                        DEFAULT 1
+                        CHECK(enabled IN (0, 1)),
 
-                poll_interval_minutes INTEGER NOT NULL
-                    DEFAULT 15
-                    CHECK(poll_interval_minutes > 0),
+                    poll_interval_minutes INTEGER NOT NULL
+                        DEFAULT 15
+                        CHECK(poll_interval_minutes > 0),
 
-                event_types_json TEXT NOT NULL
-                    DEFAULT '[]',
+                    event_types_json TEXT NOT NULL
+                        DEFAULT '[]',
 
-                created_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
 
-                updated_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
 
-                UNIQUE(platform, handle)
-            );
+                    UNIQUE(platform, handle)
+                );
 
 
-            CREATE TABLE IF NOT EXISTS social_items (
+                CREATE TABLE IF NOT EXISTS social_items (
 
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
 
-                source_id TEXT NOT NULL,
+                    source_id TEXT NOT NULL,
 
-                platform TEXT NOT NULL,
+                    platform TEXT NOT NULL,
 
-                external_id TEXT NOT NULL,
+                    external_id TEXT NOT NULL,
 
-                author TEXT NOT NULL,
+                    author TEXT NOT NULL,
 
-                title TEXT NOT NULL DEFAULT '',
+                    title TEXT NOT NULL DEFAULT '',
 
-                content TEXT NOT NULL DEFAULT '',
+                    content TEXT NOT NULL DEFAULT '',
 
-                url TEXT NOT NULL,
+                    url TEXT NOT NULL,
 
-                thumbnail_url TEXT DEFAULT '',
+                    thumbnail_url TEXT DEFAULT '',
 
-                published_at TEXT,
+                    published_at TEXT,
 
-                first_seen_at TEXT NOT NULL,
+                    first_seen_at TEXT NOT NULL,
 
-                last_seen_at TEXT NOT NULL,
+                    last_seen_at TEXT NOT NULL,
 
-                updated_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
 
-                live_status TEXT NOT NULL
-                    DEFAULT 'none'
-                    CHECK(
-                        live_status IN (
-                            'none',
-                            'upcoming',
-                            'live',
-                            'ended',
-                            'unknown'
-                        )
-                    ),
+                    live_status TEXT NOT NULL
+                        DEFAULT 'none'
+                        CHECK(
+                            live_status IN (
+                                'none',
+                                'upcoming',
+                                'live',
+                                'ended',
+                                'unknown'
+                            )
+                        ),
 
-                scheduled_at TEXT,
+                    scheduled_at TEXT,
 
-                started_at TEXT,
+                    started_at TEXT,
 
-                ended_at TEXT,
+                    ended_at TEXT,
 
-                language TEXT,
+                    language TEXT,
 
-                revision INTEGER NOT NULL DEFAULT 1,
+                    revision INTEGER NOT NULL DEFAULT 1,
 
-                raw_json TEXT,
+                    raw_json TEXT,
 
-                UNIQUE(platform, external_id),
+                    UNIQUE(platform, external_id),
 
-                FOREIGN KEY(source_id)
-                    REFERENCES sources(id)
-                    ON DELETE RESTRICT
-            );
+                    FOREIGN KEY(source_id)
+                        REFERENCES sources(id)
+                        ON DELETE RESTRICT
+                );
 
 
-            CREATE TABLE IF NOT EXISTS notifications (
+                CREATE TABLE IF NOT EXISTS notifications (
 
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
 
-                item_id INTEGER NOT NULL,
+                    item_id INTEGER NOT NULL,
 
-                event_type TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
 
-                revision INTEGER NOT NULL,
+                    revision INTEGER NOT NULL,
 
-                message TEXT NOT NULL,
+                    message TEXT NOT NULL,
 
-                details_json TEXT,
+                    details_json TEXT,
 
-                created_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
 
-                is_read INTEGER NOT NULL
-                    DEFAULT 0
-                    CHECK(is_read IN (0, 1)),
+                    is_read INTEGER NOT NULL
+                        DEFAULT 0
+                        CHECK(is_read IN (0, 1)),
 
-                read_at TEXT,
+                    read_at TEXT,
 
-                UNIQUE(item_id, event_type, revision),
+                    UNIQUE(item_id, event_type, revision),
 
-                FOREIGN KEY(item_id)
-                    REFERENCES social_items(id)
-                    ON DELETE CASCADE
-            );
+                    FOREIGN KEY(item_id)
+                        REFERENCES social_items(id)
+                        ON DELETE CASCADE
+                );
 
 
-            CREATE TABLE IF NOT EXISTS monitor_state (
+                CREATE TABLE IF NOT EXISTS monitor_state (
 
-                source_id TEXT PRIMARY KEY,
+                    source_id TEXT PRIMARY KEY,
 
-                initialized INTEGER NOT NULL
-                    DEFAULT 0
-                    CHECK(initialized IN (0, 1)),
+                    initialized INTEGER NOT NULL
+                        DEFAULT 0
+                        CHECK(initialized IN (0, 1)),
 
-                last_attempt_at TEXT,
+                    last_attempt_at TEXT,
 
-                last_success_at TEXT,
+                    last_success_at TEXT,
 
-                last_cursor TEXT,
+                    last_cursor TEXT,
 
-                consecutive_failures INTEGER NOT NULL
-                    DEFAULT 0,
+                    consecutive_failures INTEGER NOT NULL
+                        DEFAULT 0,
 
-                last_error TEXT,
+                    last_error TEXT,
 
-                FOREIGN KEY(source_id)
-                    REFERENCES sources(id)
-                    ON DELETE CASCADE
-            );
+                    FOREIGN KEY(source_id)
+                        REFERENCES sources(id)
+                        ON DELETE CASCADE
+                );
 
 
-            CREATE TABLE IF NOT EXISTS knowledge_candidates (
+                CREATE TABLE IF NOT EXISTS knowledge_candidates (
 
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
 
-                item_id INTEGER NOT NULL,
+                    item_id INTEGER NOT NULL,
 
-                subject TEXT NOT NULL,
+                    subject TEXT NOT NULL,
 
-                category TEXT NOT NULL,
+                    category TEXT NOT NULL,
 
-                fact TEXT NOT NULL,
+                    fact TEXT NOT NULL,
 
-                evidence_type TEXT,
+                    evidence_type TEXT,
 
-                source_url TEXT NOT NULL,
+                    source_url TEXT NOT NULL,
 
-                source_published_at TEXT,
+                    source_published_at TEXT,
 
-                review_status TEXT NOT NULL
-                    DEFAULT 'pending'
-                    CHECK(
-                        review_status IN (
-                            'pending',
-                            'approved',
-                            'rejected'
-                        )
-                    ),
+                    review_status TEXT NOT NULL
+                        DEFAULT 'pending'
+                        CHECK(
+                            review_status IN (
+                                'pending',
+                                'approved',
+                                'rejected'
+                            )
+                        ),
 
-                valid_until TEXT,
+                    valid_until TEXT,
 
-                tags_json TEXT DEFAULT '[]',
+                    tags_json TEXT DEFAULT '[]',
 
-                created_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
 
-                reviewed_at TEXT,
+                    reviewed_at TEXT,
 
-                FOREIGN KEY(item_id)
-                    REFERENCES social_items(id)
-                    ON DELETE CASCADE
-            );
+                    FOREIGN KEY(item_id)
+                        REFERENCES social_items(id)
+                        ON DELETE CASCADE
+                );
 
 
-            CREATE INDEX IF NOT EXISTS
-                idx_items_source_time
-            ON social_items(
-                source_id,
-                published_at DESC
-            );
+                CREATE INDEX IF NOT EXISTS
+                    idx_items_source_time
+                ON social_items(
+                    source_id,
+                    published_at DESC
+                );
 
 
-            CREATE INDEX IF NOT EXISTS
-                idx_items_first_seen
-            ON social_items(first_seen_at DESC);
+                CREATE INDEX IF NOT EXISTS
+                    idx_items_first_seen
+                ON social_items(first_seen_at DESC);
 
 
-            CREATE INDEX IF NOT EXISTS
-                idx_items_live_status
-            ON social_items(live_status);
+                CREATE INDEX IF NOT EXISTS
+                    idx_items_live_status
+                ON social_items(live_status);
 
 
-            CREATE INDEX IF NOT EXISTS
-                idx_notifications_unread
-            ON notifications(
-                is_read,
-                created_at DESC
-            );
+                CREATE INDEX IF NOT EXISTS
+                    idx_notifications_unread
+                ON notifications(
+                    is_read,
+                    created_at DESC
+                );
 
 
-            CREATE INDEX IF NOT EXISTS
-                idx_knowledge_review
-            ON knowledge_candidates(review_status);
+                CREATE INDEX IF NOT EXISTS
+                    idx_knowledge_review
+                ON knowledge_candidates(review_status);
 
 
-            PRAGMA user_version = 1;
+                PRAGMA user_version = 1;
 
-            COMMIT;
-            """
-        )
+                COMMIT;
+                """
+            )
+
+        run_migrations(conn)
 
 
 # ========================================
@@ -732,6 +737,7 @@ def _save_social_item(
                 ended_at,
                 language,
                 raw_json,
+                media_json, references_json, metadata_json,
                 revision
 
             )
@@ -756,6 +762,7 @@ def _save_social_item(
                 :ended_at,
                 :language,
                 :raw_json,
+                :media_json, :references_json, :metadata_json,
                 1
 
             )
@@ -854,7 +861,11 @@ def _save_social_item(
 
             data[field] = existing[field]
 
+    if data["raw_json"] is None:
+        data["raw_json"] = existing["raw_json"]
+
     compared_fields = (
+        "media_json", "references_json", "metadata_json",
 
         "author",
         "title",
@@ -946,6 +957,7 @@ def _save_social_item(
             language = :language,
 
             raw_json = :raw_json,
+            media_json = :media_json, references_json = :references_json, metadata_json = :metadata_json,
 
             revision = :revision
 
@@ -1095,6 +1107,7 @@ def mark_poll_attempt(source_id: str):
 def mark_poll_failure(
     source_id: str,
     error: str,
+    retry_not_before: Optional[str] = None,
 ):
 
     with database_connection() as conn:
@@ -1106,12 +1119,13 @@ def mark_poll_failure(
             SET consecutive_failures =
                 consecutive_failures + 1,
 
-                last_error = ?
+                last_error = ?, retry_not_before = ?
 
             WHERE source_id = ?
             """,
             (
                 error[:1000],
+                retry_not_before,
                 source_id,
             ),
         )
@@ -1195,7 +1209,7 @@ def save_poll_result(
 
                 consecutive_failures = 0,
 
-                last_error = NULL
+                last_error = NULL, retry_not_before = NULL
 
             WHERE source_id = ?
             """,
@@ -1244,7 +1258,7 @@ def get_social_feed(
             started_at,
             ended_at,
             language,
-            revision
+            revision, media_json, references_json, metadata_json
         FROM social_items
         WHERE 1 = 1
     """
@@ -1285,7 +1299,13 @@ def get_social_feed(
             params,
         ).fetchall()
 
-        return [dict(row) for row in rows]
+        result = []
+        for row in rows:
+            item = dict(row)
+            for key in ("media", "references", "metadata"):
+                item[key] = json.loads(item.pop(key + "_json"))
+            result.append(item)
+        return result
 
 
 # ========================================

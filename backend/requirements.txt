@@ -4,3 +4,6 @@ openai>=1.75,<3
 python-dotenv>=1,<2
 httpx
 python-dotenv
+requests>=2.32,<3
+filelock>=3.16,<4
+tzdata
