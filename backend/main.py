@@ -9,9 +9,10 @@ from pathlib import Path
 from social_watch.router import router as social_router
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
+from openai import NotFoundError
 from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel, Field
-from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files
+from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files, persona_status
 
 # Backend main application for CyberMiyako using FastAPI
 # In /backend, run command: python -m uvicorn main:app --reload
@@ -19,7 +20,7 @@ from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")
 MOCK = os.getenv("MOCK_MODE", "true").lower() == "true"
-MODEL = os.getenv("OPENAI_MODEL", "gpt-5-mini").strip()
+MODEL = os.getenv("OPENAI_MODEL", "gpt-6.1-terra").strip()
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "").strip().lower()
 MAX_OUTPUT_TOKENS = int(os.getenv("OPENAI_MAX_OUTPUT_TOKENS", "4000"))
 if not MODEL or MAX_OUTPUT_TOKENS <= 0:
@@ -85,6 +86,10 @@ class RenameSessionInput(BaseModel):
 @app.get("/api/health")
 def health():
     return {"mock": MOCK, "missing_files": missing_files(), "model": MODEL, "reasoning_effort": REASONING_EFFORT or None}
+
+@app.get("/api/persona/status")
+def get_persona_status():
+    return persona_status()
 
 @app.get("/api/sessions")
 def sessions():
@@ -248,7 +253,7 @@ async def chat(sid: str, body: ChatInput, request: Request):
                         )
                 yield sse("accepted")
                 if MOCK:
-                    for part in ["（模拟模式）", "消息已收到！", "\n\n**测试成功**：流式输出与本地记录正常。"]:
+                    for part in ["Mock mode: message received.", "\n\n[[BUBBLE]]\n\n", "Streaming and local history are working."]:
                         if await request.is_disconnected():
                             return
                         await asyncio.sleep(.15)
@@ -285,6 +290,30 @@ async def chat(sid: str, body: ChatInput, request: Request):
                     c.execute("INSERT INTO messages(session_id,role,content) VALUES (?,?,?)",
                               (sid,"assistant","".join(chunks)))
                 yield sse("done")
+            except NotFoundError:
+                logging.exception(
+                    "Configured OpenAI model or resource is unavailable: %s",
+                    MODEL
+                )
+
+                yield sse(
+                    "error",
+                    message=(
+                        f"OpenAI model '{MODEL}' or a required resource is unavailable. "
+                        "Check OPENAI_MODEL and API project access."
+                    )
+                )
+
+            except Exception:
+                logging.exception("Chat failed")
+
+                yield sse(
+                    "error",
+                    message=(
+                        "Response failed. User message may be saved; "
+                        "check backend logs."
+                    )
+                )
             except Exception:
                 logging.exception("Chat failed")
                 yield sse("error",message="Response failed. User message may be saved; check backend logs.")

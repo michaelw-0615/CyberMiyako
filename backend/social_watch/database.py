@@ -1232,6 +1232,10 @@ def get_social_feed(
     source_id: Optional[str] = None,
     limit: int = 50,
     offset: int = 0,
+    q: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    event_type: Optional[str] = None,
 ) -> list[dict]:
 
     limit = min(max(limit, 1), 200)
@@ -1276,6 +1280,20 @@ def get_social_feed(
         sql += " AND source_id = ?"
 
         params.append(source_id)
+
+    if q and q.strip():
+        sql += " AND (instr(lower(title),lower(?))>0 OR instr(lower(content),lower(?))>0 OR instr(lower(author),lower(?))>0)"
+        params.extend([q.strip()] * 3)
+    if date_from:
+        sql += " AND date(COALESCE(published_at,first_seen_at)) >= date(?)"
+        params.append(date_from)
+    if date_to:
+        sql += " AND date(COALESCE(published_at,first_seen_at)) <= date(?)"
+        params.append(date_to)
+    if event_type:
+        sql += """ AND (EXISTS (SELECT 1 FROM notifications n WHERE n.item_id=social_items.id AND n.event_type=?)
+        OR EXISTS (SELECT 1 FROM social_event_sources es JOIN social_events e ON e.id=es.event_id WHERE es.item_id=social_items.id AND e.event_type=? AND e.status='extracted'))"""
+        params.extend([event_type,event_type])
 
     sql += """
         ORDER BY
