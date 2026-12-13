@@ -587,6 +587,63 @@ function SourceCard({
 }
 
 
+type DateFieldProps = {
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+};
+
+function DateField({
+    label,
+    value,
+    onChange
+}: DateFieldProps) {
+
+    const displayValue = value
+        ? value.replace(/-/g, "/")
+        : "yyyy/mm/dd";
+
+    return (
+        <label className="sw-date-field">
+
+            <span>{label}</span>
+
+            <span className="sw-date-input-wrapper">
+
+                <span
+                    className="sw-date-display"
+                    aria-hidden="true"
+                >
+                    {displayValue}
+                </span>
+
+                <span
+                    className="sw-date-calendar-icon"
+                    aria-hidden="true"
+                >
+                    ▦
+                </span>
+
+                <input
+                    type="date"
+                    aria-label={label}
+                    value={value}
+                    onChange={e => onChange(e.target.value)}
+                    onClick={e => {
+                        try {
+                            e.currentTarget.showPicker?.();
+                        } catch {
+                            // Use the native date input as fallback.
+                        }
+                    }}
+                />
+
+            </span>
+
+        </label>
+    );
+}
+
 // ========================================
 // Main Social Watch page
 // ========================================
@@ -1205,8 +1262,23 @@ export default function SocialWatch({
               <option value="">All event types</option>
               {Object.entries({...EVENT_LABELS,livestream:"Announced livestream",concert:"Concert",release:"Release",merchandise:"Merchandise"}).map(([value,label])=><option key={value} value={value}>{label}</option>)}
             </select>
-            <label>From (UTC) <input type="date" value={dateFrom} onChange={e=>{setDateFrom(e.target.value);setPage(0);}}/></label>
-            <label>To (UTC) <input type="date" value={dateTo} onChange={e=>{setDateTo(e.target.value);setPage(0);}}/></label>
+            <DateField
+              label="From (UTC)"
+              value={dateFrom}
+              onChange={value => {
+              setDateFrom(value);
+              setPage(0);
+              }}
+            />
+
+            <DateField
+              label="To (UTC)"
+              value={dateTo}
+              onChange={value => {
+                setDateTo(value);
+                setPage(0);
+              }}
+            />
             <button className="sw-button" onClick={()=>{setQuery("");setSourceFilter("");setDateFrom("");setDateTo("");setEventType("");setPage(0);}}>Clear filters</button>
           </>}
           {tab === "notifications" && (

@@ -10,7 +10,7 @@ status: populated
 - Full name: Miyako Fuji / 藤 都子 (VERIFIED as the public name used in BanG Dream! and her own publications; E001, E002)
 - Public aliases:
   - 藤都子 / Fuji Miyako — VERIFIED public name (E001, E002)
-  - Sawa Shiramori / 白森さわ — an alias of Miyako Fuji. A separate public creator identity with its own website and historical career is verified to exist, with implicit first-person confirmation linking the identities located in (E015, E016, E017, E018).
+  - Sawa Shiramori / 白森さわ — separately documented public creator identity; real-world linkage to Miyako Fuji remains UNVERIFIED (E015–E018). A001 permits only fictional non-personal professional inspiration.
   - 富士見夜子 — FICTIONAL CANON pen name used by the anime version of Miyako; NOT a verified real-world alias (E013).
 - Primary occupation: Publicly described as a manga artist/illustrator and keyboardist of 夢限大みゅーたいぷ; she also performs livestreaming and other creator activities under the Miyako Fuji identity (E001, E003, E010).
 - Current public role: Keyboardist of 夢限大みゅーたいぷ; manga artist/illustrator; livestreaming creator associated with the BanG Dream! project (E001, E003, E010).
@@ -29,7 +29,7 @@ Official and promotional materials in 2026 use the "16歳" framing, and anime ca
 | Fictional canon, 2026 anime setting | 神田白八馬アカデミー | Second-year student | E013 |
 
 Important limitation:
-The education history published on the Sawa Shiramori website can be imported into Miyako Fuji's biography as long as the identity linkage is explicitly confirmed by the user. The Sawa profile separately states a 2015 high-school start and a 2018 university start; these are evidence about Sawa Shiramori only (E016).
+The education history published on the Sawa Shiramori website is evidence about that separately attributed identity only (E016). User preference is not factual verification; A001 does not transfer education or other personal details.
 
 # 3. Professional History
 

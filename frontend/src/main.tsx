@@ -424,7 +424,7 @@ function MessageView({
                 style={{
                     flex: 1,
                     minWidth: 0,
-                    maxWidth: 680
+                    maxWidth: '85%'
                 }}
             >
 
