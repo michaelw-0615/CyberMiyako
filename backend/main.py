@@ -6,6 +6,7 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Literal
 from social_watch.router import router as social_router
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
@@ -77,8 +78,17 @@ def history(sid):
         return [dict(row) for row in c.execute(
             "SELECT id,role,content,created_at FROM messages WHERE session_id=? ORDER BY id", (sid,))]
 
+CONVERSATION_LANGUAGE_NAMES = {
+    "zh-CN": "Simplified Chinese",
+    "ja-JP": "Japanese",
+    "en-US": "English",
+}
+
+
 class ChatInput(BaseModel):
     content: str = Field(min_length=1, max_length=12000)
+    language: Literal["zh-CN", "ja-JP", "en-US"] | None = None
+
 
 class RenameSessionInput(BaseModel):
     title: str = Field(min_length=1, max_length=100)
@@ -208,6 +218,8 @@ async def chat(sid: str, body: ChatInput, request: Request):
     content = body.content.strip()
     if not content:
         raise HTTPException(422, "Empty message")
+    if content.upper() == "CONVERSATION" and body.language is None:
+        raise HTTPException(422, "Select a conversation language first.")
     history(sid)
     missing = missing_files() if not MOCK else []
     if missing:
@@ -218,6 +230,20 @@ async def chat(sid: str, body: ChatInput, request: Request):
     if not MOCK:
         try:
             prompt = build_persona_prompt()
+            if body.language is not None:
+                language_name = CONVERSATION_LANGUAGE_NAMES[body.language]
+                prompt += (
+                    "\n\n# Active Conversation Language\n"
+                    f"The selected conversation language is {language_name}.\n"
+                    "Use it for dialogue and contextual notes; preserve the persona's natural style.\n"
+                    "Do not ask for language selection again or announce the configuration.\n"
+                )
+                if content.upper() == "CONVERSATION":
+                    prompt += (
+                        "\nThe user completed language selection and requested CONVERSATION mode.\n"
+                        "Begin with a brief, natural persona-inspired greeting. "
+                        "Do not explain initialization or configuration.\n"
+                    )
         except FileNotFoundError:
             raise HTTPException(409, "Persona resource missing; check /api/health")
         except ValueError as exc:
