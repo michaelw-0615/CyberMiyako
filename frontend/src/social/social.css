@@ -28,12 +28,11 @@
 }
 
 .sw-container {
-  width: 100%;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 28px 30px 40px;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 28px clamp(12px, 2vw, 32px) 40px;
 }
-
 
 /* Header */
 
@@ -539,3 +538,65 @@
 .sw-card .sw-description { display:block; overflow:visible; -webkit-line-clamp:unset; }
 .sw-toolbar { flex-wrap:wrap; }
 .sw-toolbar input { background:var(--sw-card); color:inherit; border:1px solid #82769466; border-radius:7px; padding:8px; max-width:100%; }
+
+/* Date filter */
+
+.sw-date-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.sw-date-input-wrapper {
+    position: relative;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+    min-width: 145px;
+    min-height: 35px;
+
+    padding: 8px 10px;
+
+    background: var(--sw-card);
+    color: var(--sw-text);
+
+    border: 1px solid var(--sw-border);
+    border-radius: 7px;
+
+    cursor: pointer;
+}
+
+.sw-date-display {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.sw-date-calendar-icon {
+    color: var(--sw-muted);
+    pointer-events: none;
+}
+
+.sw-toolbar .sw-date-input-wrapper input[type="date"] {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    margin: 0;
+    padding: 0;
+
+    opacity: 0;
+    cursor: pointer;
+}
+
+.sw-date-input-wrapper:focus-within {
+    outline: 2px solid var(--sw-accent);
+    outline-offset: 2px;
+}

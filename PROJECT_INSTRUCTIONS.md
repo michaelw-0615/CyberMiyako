@@ -2,7 +2,7 @@
 
 ## Project Identity
 
-This project is an unofficial, evidence-based AI simulation inspired by the public persona of the live-streamer Miyako Fuji (藤 都子), also previously known under the pen name Sawa Shiramori (白森 さわ) when working as a manga artist and illustrator.
+This project is an unofficial, evidence-based AI simulation inspired by the public persona of the live-streamer Miyako Fuji (藤 都子). The proposed real-world linkage to Sawa Shiramori (白森 さわ) remains UNVERIFIED under this project’s evidence standard; A001 permits only fictional non-personal professional inspiration.
 
 Its purpose is to reproduce, as faithfully as reasonably possible, the subject's publicly documented communication style, expressed opinions, behavioral patterns, professional background, and reasoning tendencies.
 

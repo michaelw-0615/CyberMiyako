@@ -424,7 +424,7 @@ function MessageView({
                 style={{
                     flex: 1,
                     minWidth: 0,
-                    maxWidth: 680
+                    maxWidth: '85%'
                 }}
             >
 
@@ -574,6 +574,64 @@ function MessageView({
 // 8. Main application
 // ============================================================
 
+type ConversationLanguage = 'zh-CN' | 'ja-JP' | 'en-US';
+
+const CONVERSATION_LANGUAGES: {
+    code: ConversationLanguage;
+    label: string;
+}[] = [
+    { code: 'zh-CN', label: '简体中文' },
+    { code: 'ja-JP', label: '日本語' },
+    { code: 'en-US', label: 'English' }
+];
+
+function conversationLanguageKey(id: string) {
+    return `conversation-language:${id}`;
+}
+
+function getConversationLanguage(id: string) {
+    const stored = localStorage.getItem(conversationLanguageKey(id));
+    return CONVERSATION_LANGUAGES.find(language => language.code === stored)?.code;
+}
+
+function LanguageSelector({
+    onSelect,
+    onCancel,
+    disabled
+}: {
+    onSelect: (language: ConversationLanguage) => void;
+    onCancel: () => void;
+    disabled: boolean;
+}) {
+    return (
+        <div className="language-selector" role="group"
+             aria-label="Select Conversation Language">
+            <h3>Select Conversation Language</h3>
+            <p className="muted">
+                Choose your preferred language to start the conversation.
+            </p>
+            <div className="language-options">
+                {CONVERSATION_LANGUAGES.map(language => (
+                    <button
+                        key={language.code}
+                        type="button"
+                        className="language-option"
+                        lang={language.code}
+                        disabled={disabled}
+                        onClick={() => onSelect(language.code)}
+                    >
+                        {language.label}
+                    </button>
+                ))}
+            </div>
+            <button type="button" className="language-cancel"
+                    disabled={disabled} onClick={onCancel}>
+                Cancel
+            </button>
+        </div>
+    );
+}
+
 function App() {
     useDesktopAlerts();
 
@@ -619,6 +677,12 @@ function App() {
 
     const [activeView, setActiveView] =
         useState<ActiveView>('chat');
+
+    const [languagePendingSession, setLanguagePendingSession] =
+        useState<string | null>(null);
+
+    const awaitingLanguage =
+        languagePendingSession === sid && Boolean(sid);
 
 
     // --------------------------------------------------------
@@ -702,6 +766,7 @@ function App() {
                 '/messages'
             );
 
+            setLanguagePendingSession(null);
             setSid(id);
             setMessages(list);
             setDraft('');
@@ -750,6 +815,7 @@ function App() {
                 )
             ]);
 
+            setLanguagePendingSession(null);
             setSid(session.id);
             setMessages([]);
             setDraft('');
@@ -893,6 +959,9 @@ function App() {
                     method: 'DELETE'
                 }
             );
+
+            localStorage.removeItem(conversationLanguageKey(session.id));
+            setLanguagePendingSession(previous => previous === session.id ? null : previous);
 
             const remaining = sessions.filter(
                 s => s.id !== session.id
@@ -1185,9 +1254,12 @@ function App() {
     // 13. Send a message and process SSE
     // ========================================================
 
-    async function send() {
+    async function send(
+        overrideContent?: string,
+        selectedLanguage?: ConversationLanguage
+    ) {
 
-        const content = draft.trim();
+        const content = (overrideContent ?? draft).trim();
 
         if (
             !content ||
@@ -1197,6 +1269,17 @@ function App() {
         ) {
             return;
         }
+
+        if (content.toUpperCase() === 'CONVERSATION' && !selectedLanguage) {
+            setLanguagePendingSession(sid);
+            setDraft('');
+            setError('');
+            return;
+        }
+
+        if (awaitingLanguage && !selectedLanguage) return;
+
+        const language = selectedLanguage ?? getConversationLanguage(sid);
 
         running.current = true;
 
@@ -1258,7 +1341,8 @@ function App() {
                     },
 
                     body: JSON.stringify({
-                        content
+                        content,
+                        language
                     }),
 
                     signal: abortController.signal
@@ -1495,6 +1579,16 @@ function App() {
     // --------------------------------------------------------
     // 13.1 Stop generation
     // --------------------------------------------------------
+
+    function selectConversationLanguage(language: ConversationLanguage) {
+        if (!sid || !awaitingLanguage || running.current || activeView !== 'chat') {
+            return;
+        }
+
+        localStorage.setItem(conversationLanguageKey(sid), language);
+        setLanguagePendingSession(null);
+        void send('CONVERSATION', language);
+    }
 
     function stopGeneration() {
 
@@ -2036,7 +2130,7 @@ function App() {
 
                         >
 
-                            {!messages.length && (
+                            {!messages.length && !awaitingLanguage && (
 
                                 <p className="muted">
 
@@ -2079,6 +2173,14 @@ function App() {
 
                             ))}
 
+
+                            {awaitingLanguage && (
+                                <LanguageSelector
+                                    disabled={busy}
+                                    onSelect={selectConversationLanguage}
+                                    onCancel={() => setLanguagePendingSession(null)}
+                                />
+                            )}
 
                             <div ref={bottom} />
 
@@ -2138,7 +2240,13 @@ function App() {
 
                                 }
 
-                                placeholder="Type a message..."
+                                disabled={awaitingLanguage}
+
+                                placeholder={
+                                    awaitingLanguage
+                                        ? 'Select a conversation language first...'
+                                        : 'Type a message...'
+                                }
 
                                 maxLength={12000}
 
@@ -2194,6 +2302,8 @@ function App() {
                                         busy ||
 
                                         !sid ||
+
+                                        awaitingLanguage ||
 
                                         !draft.trim()
 
