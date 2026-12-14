@@ -14,6 +14,7 @@ from openai import NotFoundError
 from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel, Field
 from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files, persona_status
+from knowledge_retrieval import retrieve
 
 # Backend main application for CyberMiyako using FastAPI
 # In /backend, run command: python -m uvicorn main:app --reload
@@ -21,6 +22,7 @@ from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files, pe
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")
 MOCK = os.getenv("MOCK_MODE", "true").lower() == "true"
+RETRIEVAL_ENABLED = os.getenv("RETRIEVAL_ENABLED", "true").strip().lower() in {"true", "1", "yes"}
 MODEL = os.getenv("OPENAI_MODEL", "gpt-6.1-terra").strip()
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "").strip().lower()
 MAX_OUTPUT_TOKENS = int(os.getenv("OPENAI_MAX_OUTPUT_TOKENS", "4000"))
@@ -71,12 +73,36 @@ with db() as c:
             """
         )
 
+    if "mode" not in columns:
+        c.execute("ALTER TABLE sessions ADD COLUMN mode TEXT NOT NULL DEFAULT 'assistant'")
+        # Existing sessions used the persona unconditionally. Preserve their
+        # active mode unless their last user message was EXIT.
+        c.execute("""
+            UPDATE sessions SET mode = 'conversation'
+            WHERE EXISTS (SELECT 1 FROM messages WHERE session_id = sessions.id)
+              AND COALESCE((SELECT upper(trim(content)) FROM messages
+                            WHERE session_id = sessions.id AND role = 'user'
+                            ORDER BY id DESC LIMIT 1), '') <> 'EXIT'
+        """)
+    if "language" not in columns:
+        c.execute("ALTER TABLE sessions ADD COLUMN language TEXT")
+    message_columns = {row["name"] for row in c.execute("PRAGMA table_info(messages)")}
+    if "mode" not in message_columns:
+        c.execute("ALTER TABLE messages ADD COLUMN mode TEXT NOT NULL DEFAULT 'conversation'")
+
+def session_state(sid):
+    with db() as c:
+        row = c.execute("SELECT mode,language FROM sessions WHERE id=?", (sid,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Session not found")
+        return dict(row)
+
 def history(sid):
     with db() as c:
         if not c.execute("SELECT 1 FROM sessions WHERE id=?", (sid,)).fetchone():
             raise HTTPException(404, "Session not found")
         return [dict(row) for row in c.execute(
-            "SELECT id,role,content,created_at FROM messages WHERE session_id=? ORDER BY id", (sid,))]
+            "SELECT id,role,content,created_at,mode FROM messages WHERE session_id=? ORDER BY id", (sid,))]
 
 CONVERSATION_LANGUAGE_NAMES = {
     "zh-CN": "Simplified Chinese",
@@ -111,7 +137,7 @@ def create_session():
     sid = str(uuid.uuid4())
     with db() as c:
         c.execute("INSERT INTO sessions(id,title) VALUES (?,?)", (sid,"New chat"))
-    return {"id": sid, "title": "New chat"}
+    return {"id": sid, "title": "New chat", "mode": "assistant", "language": None}
 
 @app.patch("/api/sessions/{sid}")
 async def rename_session(sid: str, body: RenameSessionInput):
@@ -220,18 +246,33 @@ async def chat(sid: str, body: ChatInput, request: Request):
         raise HTTPException(422, "Empty message")
     if content.upper() == "CONVERSATION" and body.language is None:
         raise HTTPException(422, "Select a conversation language first.")
-    history(sid)
-    missing = missing_files() if not MOCK else []
+    state = session_state(sid)
+    command = content.upper()
+    is_exit = command == "EXIT"
+    is_start = command == "CONVERSATION"
+    mode = "conversation" if is_start else "assistant" if is_exit else state["mode"]
+    language = (body.language if is_start else
+                (state["language"] or body.language) if mode == "conversation" else None)
+    missing = missing_files() if not MOCK and mode == "conversation" else []
     if missing:
         raise HTTPException(409, "Missing persona resources: " + ", ".join(missing))
-    if not MOCK and not os.getenv("OPENAI_API_KEY"):
+    if not MOCK and not is_exit and not os.getenv("OPENAI_API_KEY"):
         raise HTTPException(503, "Configure OPENAI_API_KEY")
-    prompt = ""
-    if not MOCK:
+    prompt = "You are a helpful general-purpose assistant. Do not roleplay Miyako or use persona rendering markers."
+    if not MOCK and mode == "conversation":
         try:
-            prompt = build_persona_prompt(body.language)
-            if body.language is not None:
-                language_name = CONVERSATION_LANGUAGE_NAMES[body.language]
+            retrieved = None
+            if RETRIEVAL_ENABLED and not is_start:
+                retrieved = await asyncio.to_thread(retrieve, content)
+                logging.getLogger("uvicorn.error").info(
+                    "Local retrieval: knowledge=%d social=%s items=%d events=%d embeddings=%s",
+                    len(retrieved["knowledge"]), retrieved["social"]["status"],
+                    len(retrieved["social"]["items"]), len(retrieved["social"]["events"]),
+                    retrieved["embedding_status"],
+                )
+            prompt = build_persona_prompt(language, retrieved=retrieved)
+            if language is not None:
+                language_name = CONVERSATION_LANGUAGE_NAMES[language]
                 prompt += (
                     "\n\n# Active Conversation Language\n"
                     f"The selected conversation language is {language_name}.\n"
@@ -265,9 +306,19 @@ async def chat(sid: str, body: ChatInput, request: Request):
         async with lock:
             chunks = []
             try:
+                # Reject a stale request if another request switched this session
+                # between the HTTP handler and acquisition of the generation lock.
+                if session_state(sid) != state:
+                    yield sse("error", message="Conversation mode changed. Please retry.")
+                    return
                 past = history(sid)
                 with db() as c:
-                    c.execute("INSERT INTO messages(session_id,role,content) VALUES (?,?,?)", (sid,"user",content))
+                    c.execute("UPDATE sessions SET mode=?,language=? WHERE id=?", (mode, language, sid))
+                    c.execute("INSERT INTO messages(session_id,role,content,mode) VALUES (?,?,?,?)",
+                              (sid,"user",content,"system" if is_exit or is_start else mode))
+                    if is_exit:
+                        c.execute("INSERT INTO messages(session_id,role,content,mode) VALUES (?,?,?,?)",
+                                  (sid,"assistant","Conversation mode ended.","system"))
                     if not past:
                         c.execute(
                             """
@@ -277,9 +328,24 @@ async def chat(sid: str, body: ChatInput, request: Request):
                             """,
                             (content[:32], sid)
                         )
-                yield sse("accepted")
+                yield sse("accepted", mode=mode, language=language,
+                          message_mode="system" if is_exit else mode)
+                if is_exit:
+                    yield sse("delta", text="Conversation mode ended.")
+                    yield sse("done")
+                    return
+                # Do not leak persona dialogue into Assistant Mode (or vice versa).
+                # A mode command starts a new context while preserving visible history.
+                if is_start:
+                    past = []
+                else:
+                    for index in range(len(past) - 1, -1, -1):
+                        if past[index]["role"] == "user" and past[index]["content"].strip().upper() in {"CONVERSATION", "EXIT"}:
+                            past = past[index + 1:]
+                            break
+                    past = [m for m in past if m["mode"] == mode]
                 if MOCK:
-                    for part in ["Mock mode: message received.", "\n\n[[BUBBLE]]\n\n", "Streaming and local history are working."]:
+                    for part in ["Mock mode: message received.", "\n\n[[BUBBLE]]\n\n" if mode == "conversation" else "\n\n", "Streaming and local history are working."]:
                         if await request.is_disconnected():
                             return
                         await asyncio.sleep(.15)
@@ -313,8 +379,8 @@ async def chat(sid: str, body: ChatInput, request: Request):
                 if not "".join(chunks).strip():
                     raise RuntimeError("Empty model response")
                 with db() as c:
-                    c.execute("INSERT INTO messages(session_id,role,content) VALUES (?,?,?)",
-                              (sid,"assistant","".join(chunks)))
+                    c.execute("INSERT INTO messages(session_id,role,content,mode) VALUES (?,?,?,?)",
+                              (sid,"assistant","".join(chunks),mode))
                 yield sse("done")
             except NotFoundError:
                 logging.exception(

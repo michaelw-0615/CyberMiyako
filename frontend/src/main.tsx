@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { remarkCjkAutolinks } from './chatLinks';
 
 import SocialWatch from './social/SocialWatch';
 import { useDesktopAlerts } from './social/desktopAlerts';
@@ -21,9 +22,14 @@ import './style.css';
 // 1. Type definitions
 // ============================================================
 
+type ConversationMode = 'conversation' | 'assistant';
+type MessageMode = ConversationMode | 'system';
+
 type Session = {
     id: string;
     title: string;
+    mode: ConversationMode;
+    language?: ConversationLanguage | null;
 };
 
 type Message = {
@@ -31,6 +37,7 @@ type Message = {
     content: string;
     id?: number;
     created_at?: string;
+    mode?: MessageMode;
 };
 
 type ParsedMessage = {
@@ -303,7 +310,7 @@ function MessageMarkdown({
 
         <Markdown
 
-            remarkPlugins={[remarkGfm]}
+            remarkPlugins={[remarkGfm, remarkCjkAutolinks]}
 
             components={{
 
@@ -400,6 +407,24 @@ function MessageView({
 
                 </div>
 
+            </div>
+        );
+    }
+
+    // Historical messages keep their own mode, independent of the header.
+    if (message.mode === 'system' || message.mode === 'assistant') {
+        return (
+            <div className="message assistant">
+                <div className="message-body assistant-message-body" style={{ flex: 1, minWidth: 0 }}>
+                    <div className="message-author" style={{ fontWeight: 600, marginBottom: 8 }}>
+                        {message.mode === 'system' ? 'System' : 'Assistant'}
+                        {time && <span className="message-time muted" style={{ marginLeft: 10, fontWeight: 400 }}>{time}</span>}
+                    </div>
+                    <div className="bubble">
+                        <MessageMarkdown text={message.content || (streaming ? '…' : '(Empty message)')} />
+                    </div>
+                    {streaming && <div className="muted" role="status">Generating…</div>}
+                </div>
             </div>
         );
     }
@@ -715,6 +740,8 @@ function App() {
 
     const currentSession =
         sessions.find(session => session.id === sid);
+
+    const currentMode = currentSession?.mode ?? 'assistant';
 
     const currentTitle =
         currentSession?.title || 'New Conversation';
@@ -1279,7 +1306,12 @@ function App() {
 
         if (awaitingLanguage && !selectedLanguage) return;
 
-        const language = selectedLanguage ?? getConversationLanguage(sid);
+        const isExit = content.toUpperCase() === 'EXIT';
+        const isStart = content.toUpperCase() === 'CONVERSATION';
+        const nextMode: ConversationMode = isExit ? 'assistant' : isStart ? 'conversation' : currentMode;
+        const language = nextMode === 'conversation'
+            ? selectedLanguage ?? currentSession?.language ?? getConversationLanguage(sid)
+            : undefined;
 
         running.current = true;
 
@@ -1310,6 +1342,7 @@ function App() {
 
             {
                 role: 'assistant',
+                mode: isExit ? 'system' : nextMode,
                 content: '',
                 created_at: now
             }
@@ -1394,6 +1427,12 @@ function App() {
                     case 'accepted':
 
                         accepted = true;
+                        setSessions(previous => previous.map(session =>
+                            session.id === id
+                                ? { ...session, mode: event.mode, language: event.language }
+                                : session
+                        ));
+                        if (isExit) localStorage.removeItem(conversationLanguageKey(id));
                         break;
 
 
@@ -1585,7 +1624,6 @@ function App() {
             return;
         }
 
-        localStorage.setItem(conversationLanguageKey(sid), language);
         setLanguagePendingSession(null);
         void send('CONVERSATION', language);
     }
@@ -1995,7 +2033,7 @@ function App() {
 
                         <header className="chat-header">
 
-                            <Avatar />
+                            {currentMode === 'conversation' && <Avatar />}
 
                             <div
 
@@ -2007,11 +2045,11 @@ function App() {
 
                             >
 
-                                <strong>Miyako</strong>
+                                <strong>{currentMode === 'conversation' ? 'Miyako' : 'Assistant'}</strong>
 
                                 <small>
 
-                                    Fictional persona simulation
+                                    {currentMode === 'conversation' ? 'Fictional persona simulation' : 'Assistant Mode'}
 
                                     {' · '}
 
