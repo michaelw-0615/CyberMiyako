@@ -229,7 +229,7 @@ async def chat(sid: str, body: ChatInput, request: Request):
     prompt = ""
     if not MOCK:
         try:
-            prompt = build_persona_prompt()
+            prompt = build_persona_prompt(body.language)
             if body.language is not None:
                 language_name = CONVERSATION_LANGUAGE_NAMES[body.language]
                 prompt += (

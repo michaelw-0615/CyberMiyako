@@ -28,12 +28,17 @@ KNOWLEDGE_FILES = [
     "knowledge/evidence_log.md",
 ]
 
+CALIBRATION_RULES = "persona/calibration/rules.md"
+CALIBRATION_EXAMPLES = "persona/calibration/examples.json"
+
 OPTIONAL_EXAMPLES = "persona/dialogue_examples.md"
 
 REQUIRED_FILES = (
     *INSTRUCTION_FILES,
     *PROFILE_FILES,
     *KNOWLEDGE_FILES,
+    CALIBRATION_RULES,
+    CALIBRATION_EXAMPLES,
 )
 
 MAX_PROMPT_CHARS = 150_000
@@ -194,7 +199,7 @@ def load_documents(paths):
 # 6. Persona Prompt Construction
 # =========================================
 
-def build_persona_prompt():
+def build_persona_prompt(language=None):
 
     runtime = load_documents(
         INSTRUCTION_FILES
@@ -212,6 +217,18 @@ def build_persona_prompt():
         load_documents([OPTIONAL_EXAMPLES])
         if (PROJECT_ROOT / OPTIONAL_EXAMPLES).is_file()
         else ""
+    )
+
+    calibration_rules = load_documents([CALIBRATION_RULES])
+    example_bank = json.loads(
+        (PROJECT_ROOT / CALIBRATION_EXAMPLES).read_text(encoding="utf-8-sig")
+    )
+    selected_examples = (
+        {language: example_bank[language]} if language in example_bank else example_bank
+    )
+    calibration_examples = json.dumps(
+        {"source": CALIBRATION_EXAMPLES, "content": selected_examples},
+        ensure_ascii=False,
     )
 
     prompt = f"""
@@ -248,6 +265,20 @@ proof that it has been retrieved live.
 
 {knowledge}
 
+
+# Local Language Calibration
+
+Apply these rules to conversational expression. They supersede conflicting
+style suggestions in older profiles, but never override factual boundaries
+or the frontend rendering protocol.
+
+{calibration_rules}
+
+Use the selected original dialogue examples as patterns, not scripts,
+factual evidence, or statements of real personal opinions. Their assumptions
+about evidence do not apply to the current conversation.
+
+{calibration_examples}
 
 # Active Conversation Mode
 

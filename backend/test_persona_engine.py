@@ -36,6 +36,20 @@ class PersonaRuntimeTests(unittest.TestCase):
         self.assertEqual(status["prompt_chars"], len(prompt))
         self.assertEqual(status["prompt_sha256"], hashlib.sha256(prompt.encode()).hexdigest())
 
+    def test_calibration_language_selection(self):
+        import json
+        bank = json.loads((engine.PROJECT_ROOT / engine.CALIBRATION_EXAMPLES).read_text(encoding="utf-8"))
+        for language, examples in bank.items():
+            prompt = engine.build_persona_prompt(language)
+            self.assertIn(examples[0]["user"], prompt)
+            for other, other_examples in bank.items():
+                if other != language:
+                    self.assertNotIn(other_examples[0]["user"], prompt)
+            self.assertIn(engine.CALIBRATION_RULES, prompt)
+        default = engine.build_persona_prompt()
+        for examples in bank.values():
+            self.assertIn(examples[0]["user"], default)
+
     def test_status_failure(self):
         with patch.object(engine, "missing_files", return_value=["missing.md"]):
             self.assertFalse(engine.persona_status()["ready"])
