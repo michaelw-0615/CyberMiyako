@@ -14,6 +14,7 @@ from openai import NotFoundError
 from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel, Field
 from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files, persona_status
+from knowledge_retrieval import retrieve
 
 # Backend main application for CyberMiyako using FastAPI
 # In /backend, run command: python -m uvicorn main:app --reload
@@ -21,6 +22,7 @@ from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files, pe
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")
 MOCK = os.getenv("MOCK_MODE", "true").lower() == "true"
+RETRIEVAL_ENABLED = os.getenv("RETRIEVAL_ENABLED", "true").strip().lower() in {"true", "1", "yes"}
 MODEL = os.getenv("OPENAI_MODEL", "gpt-6.1-terra").strip()
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "").strip().lower()
 MAX_OUTPUT_TOKENS = int(os.getenv("OPENAI_MAX_OUTPUT_TOKENS", "4000"))
@@ -259,7 +261,16 @@ async def chat(sid: str, body: ChatInput, request: Request):
     prompt = "You are a helpful general-purpose assistant. Do not roleplay Miyako or use persona rendering markers."
     if not MOCK and mode == "conversation":
         try:
-            prompt = build_persona_prompt(language)
+            retrieved = None
+            if RETRIEVAL_ENABLED and not is_start:
+                retrieved = await asyncio.to_thread(retrieve, content)
+                logging.getLogger("uvicorn.error").info(
+                    "Local retrieval: knowledge=%d social=%s items=%d events=%d embeddings=%s",
+                    len(retrieved["knowledge"]), retrieved["social"]["status"],
+                    len(retrieved["social"]["items"]), len(retrieved["social"]["events"]),
+                    retrieved["embedding_status"],
+                )
+            prompt = build_persona_prompt(language, retrieved=retrieved)
             if language is not None:
                 language_name = CONVERSATION_LANGUAGE_NAMES[language]
                 prompt += (
