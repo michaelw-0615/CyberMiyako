@@ -15,6 +15,7 @@ from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel, Field
 from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files, persona_status
 from knowledge_retrieval import retrieve
+from hybrid_retrieval import hybrid_retrieve
 
 # Backend main application for CyberMiyako using FastAPI
 # In /backend, run command: python -m uvicorn main:app --reload
@@ -24,6 +25,9 @@ load_dotenv(BASE / ".env")
 MOCK = os.getenv("MOCK_MODE", "true").lower() == "true"
 RETRIEVAL_ENABLED = os.getenv("RETRIEVAL_ENABLED", "true").strip().lower() in {"true", "1", "yes"}
 MODEL = os.getenv("OPENAI_MODEL", "gpt-6.1-terra").strip()
+HYBRID_RETRIEVAL_ENABLED = os.getenv("HYBRID_RETRIEVAL_ENABLED", "true").strip().lower() in {"true", "1", "yes"}
+LIVE_WEB_ENABLED = os.getenv("LIVE_WEB_ENABLED", "false").strip().lower() in {"true", "1", "yes"}
+LIVE_WEB_MODEL = os.getenv("LIVE_WEB_MODEL", "").strip() or MODEL
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "").strip().lower()
 MAX_OUTPUT_TOKENS = int(os.getenv("OPENAI_MAX_OUTPUT_TOKENS", "4000"))
 if not MODEL or MAX_OUTPUT_TOKENS <= 0:
@@ -262,7 +266,7 @@ async def chat(sid: str, body: ChatInput, request: Request):
     if not MOCK and mode == "conversation":
         try:
             retrieved = None
-            if RETRIEVAL_ENABLED and not is_start:
+            if RETRIEVAL_ENABLED and not HYBRID_RETRIEVAL_ENABLED and not is_start:
                 retrieved = await asyncio.to_thread(retrieve, content)
                 logging.getLogger("uvicorn.error").info(
                     "Local retrieval: knowledge=%d social=%s items=%d events=%d embeddings=%s",
@@ -344,6 +348,33 @@ async def chat(sid: str, body: ChatInput, request: Request):
                             past = past[index + 1:]
                             break
                     past = [m for m in past if m["mode"] == mode]
+                effective_prompt = prompt
+                if not MOCK and mode == "conversation" and not is_start and RETRIEVAL_ENABLED and HYBRID_RETRIEVAL_ENABLED:
+                    # History has already been restricted to the current mode/session.
+                    # Research happens under the generation lock, not on EXIT or in MOCK.
+                    try:
+                        evidence = await asyncio.to_thread(
+                            hybrid_retrieve, content, past,
+                            web_enabled=LIVE_WEB_ENABLED, web_model=LIVE_WEB_MODEL,
+                        )
+                        effective_prompt = build_persona_prompt(language, retrieved=evidence)
+                        if language is not None:
+                            effective_prompt += (
+                                "\n# Active Conversation Language\nUse "
+                                + CONVERSATION_LANGUAGE_NAMES[language]
+                                + " for dialogue and notes; do not announce the configuration."
+                            )
+                    except Exception as exc:
+                        logging.getLogger("uvicorn.error").warning(
+                            "Hybrid retrieval failed; using static persona resources: %s", type(exc).__name__
+                        )
+                        # Static prompt includes the original verified knowledge.
+                        # Never claim an online lookup succeeded after tool failure.
+                        effective_prompt += (
+                            "\nLocal retrieval was unavailable. Do not pretend to have verified current facts. "
+                            "Stay in the selected simulation voice, acknowledge uncertainty naturally, "
+                            "and place technical limitations in [[NOTE]] when material."
+                        )
                 if MOCK:
                     for part in ["Mock mode: message received.", "\n\n[[BUBBLE]]\n\n" if mode == "conversation" else "\n\n", "Streaming and local history are working."]:
                         if await request.is_disconnected():
@@ -356,7 +387,7 @@ async def chat(sid: str, body: ChatInput, request: Request):
                     async with AsyncOpenAI(timeout=90, max_retries=1) as client:
                         stream = await client.responses.create(
                             model=MODEL,
-                            instructions=prompt,
+                            instructions=effective_prompt,
                             input=[{"role": m["role"], "content": m["content"]} for m in past[-20:]]
                                   + [{"role":"user","content":content}],
                             max_output_tokens=MAX_OUTPUT_TOKENS, store=False, stream=True,
