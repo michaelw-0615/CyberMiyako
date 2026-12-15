@@ -20,15 +20,11 @@ MAX_STATIC = 32000
 MAX_SOCIAL = 18000
 
 # Search aliases, NOT evidence of actual usage or relationships.
-ENTITIES = {
-    "miyako": ("miyako", "藤都子", "藤 都子", "都子", "藤师", "藤師"),
-    "arale": ("arale", "仲町あられ", "あられ", "阿拉蕾"),
-    "nonoka": ("nonoka", "宮永ののか", "ののか", "乃花", "野乃花"),
-    "ritsu": ("ritsu", "峰月律", "律律", "りつ"),
-    "yuno": ("yuno", "千石ユノ", "ユノ", "ユノちん", "ユノち", "优诺", "尤诺"),
-    "yumemita": ("yumemita", "mugendai mewtype", "夢限大みゅーたいぷ", "ゆめみた", "梦限大", "ymmt", "yume∞mita"),
-    "viola": ("viola", "ビオラ", "ヴィオラ", "薇欧拉", "薇歐拉"),
-}
+ENTITY_REGISTRY = json.loads((PROJECT_ROOT / "knowledge/entity_aliases.json").read_text(encoding="utf-8"))
+ENTITIES = {key: tuple(dict.fromkeys([item["canonical"], *item["aliases"]]))
+            for key, item in ENTITY_REGISTRY.items()}
+PUBLIC_ENTITIES = {key for key, item in ENTITY_REGISTRY.items() if item["kind"] == "public_entity"}
+
 CONCEPTS = [
     ("concert", "concerts", "live tour", "tour", "tours", "performance", "performances", "演出", "音乐会", "演唱会", "巡演", "ライブ", "公演", "ツアー"),
     ("livestream", "livestreams", "live stream", "stream", "streams", "配信", "直播", "生放送"),
@@ -135,7 +131,7 @@ def semantic_rank(rows, query, model):
     return sorted(((i, cosine(v)) for i, v in enumerate(vectors)), key=lambda p: -p[1])
 
 
-def static_search(query, root=PROJECT_ROOT, embedding_model=""):
+def static_search(query, root=PROJECT_ROOT, embedding_model="", focus=None):
     rows = chunks(root)
     terms = expanded(query)
     lexical = lexical_rank(rows, terms)
@@ -150,6 +146,19 @@ def static_search(query, root=PROJECT_ROOT, embedding_model=""):
         except Exception:
             LOG.warning("Retrieval embeddings unavailable; falling back to local lexical search")
             semantic_status = "fallback"
+    if focus:
+        # Exact entity/domain hits receive a modest ranking boost; do not treat
+        # an alias or a heading match as proof of a requested detail.
+        entities = [key for key, aliases in ENTITIES.items()
+                    if any(has(norm(query), alias) for alias in aliases)]
+        for i, row in enumerate(rows):
+            body = norm(row["content"])
+            matched = sum(any(has(body, a) for a in ENTITIES[key]
+                              if len(a) > 1) for key in entities)
+            if matched:
+                scores[i] = scores.get(i, 0) + min(matched, 2) * .012
+            if focus == "fictional" and ("fictional canon" in body or "fictional/game canon" in body):
+                scores[i] = scores.get(i, 0) + .025
     ranked = sorted(scores, key=lambda i: -scores[i])
     # Always preserve identity, education limitations, and source/domain rules.
     mandatory = [i for i, r in enumerate(rows) if any(
@@ -182,6 +191,19 @@ def window(query, now):
     day = local.replace(hour=0, minute=0, second=0, microsecond=0)
     def any_of(*terms):
         return any(has(q, t) for t in terms)
+    iso = re.search(r"(?<!\d)(20\d{2})-(\d{1,2})-(\d{1,2})(?!\d)", q)
+    if iso:
+        try:
+            start = datetime(*(int(v) for v in iso.groups()), tzinfo=JST)
+            return start, start + timedelta(days=1)
+        except ValueError:
+            pass
+    if any_of("next month", "下个月", "下月", "来月"):
+        start = datetime(day.year + (day.month == 12), day.month % 12 + 1, 1, tzinfo=JST)
+        return start, datetime(start.year + (start.month == 12), start.month % 12 + 1, 1, tzinfo=JST)
+    if any_of("this month", "本月", "今月"):
+        start = day.replace(day=1)
+        return start, datetime(start.year + (start.month == 12), start.month % 12 + 1, 1, tzinfo=JST)
     if any_of("next year", "明年", "来年"):
         return datetime(day.year+1, 1, 1, tzinfo=JST), datetime(day.year+2, 1, 1, tzinfo=JST)
     if any_of("next week", "下周", "下週", "下星期", "来週"):
@@ -197,21 +219,24 @@ def window(query, now):
     return now, now+timedelta(days=366)
 
 
-def social_search(query, db_path, now=None):
+def social_search(query, db_path, now=None, *, event_kind=None, target_override=None, limits=None):
     now = now or datetime.now(timezone.utc)
     q = norm(query)
     schedule = any(has(q, t) for t in SCHEDULE) and not any(
         has(q, t) for t in ("last year", "years ago", "去年", "前年", "三年前", "昨年"))
     recent = any(has(q, t) for t in RECENCY)
-    if not (schedule or recent):
+    if event_kind in {"concert", "livestream"}:
+        schedule = True
+    if not (schedule or recent or event_kind == "posts"):
         return {"status": "not_requested", "items": [], "events": []}
     if not Path(db_path).is_file():
         return {"status": "database_missing", "items": [], "events": []}
-    entities = {key for key, aliases in ENTITIES.items() if any(has(q, a) for a in aliases)}
+    entities = {key for key, aliases in ENTITIES.items() if key in PUBLIC_ENTITIES and any(has(q, a) for a in aliases)}
     # Source IDs follow the checked-in sources.json convention. Unknown entities
     # do not become a claim that a primary account is the requested person.
-    target = entities or {"miyako", "yumemita"}
+    target = set(target_override) if target_override is not None else (entities or {"miyako", "yumemita"})
     start, end = window(query, now)
+    item_limit, event_limit = limits or (12, 16)
     result = {"status": "ok", "checked_at": now.isoformat(), "calendar_timezone": "JST",
               "window_start": start.isoformat(), "window_end": end.isoformat(),
               "source_scope": sorted(target), "items": [], "events": [], "source_health": []}
@@ -266,14 +291,32 @@ def social_search(query, db_path, now=None):
                 ranked = [r for r in ranked if r["scheduled_at"] or any(
                     has(norm(r["title"]+" "+r["content"]), t) for t in
                     SCHEDULE+("中止","延期","変更","取消","改期","cancel","postpone","rescheduled"))]
-            for r in ranked[:12]:
+            if event_kind in {"concert", "livestream"}:
+                # Keep announcements even without a platform reservation, but
+                # avoid giving the other event type the entire result budget.
+                keys = CONCEPTS[0] if event_kind == "concert" else CONCEPTS[1]
+                keys = keys + (("ワンマン", "単独ライブ", "live concert") if event_kind == "concert" else ("枠", "配信予定", "待機所"))
+                def relevant(row):
+                    body = norm(row["title"] + " " + row["content"])
+                    return (event_kind == "livestream" and row["live_status"] in {"upcoming", "live"}) or any(has(body, t) for t in keys)
+                corrections = ("中止", "延期", "変更", "取消", "改期", "cancel", "postpone", "rescheduled")
+                ranked = [r for r in ranked if relevant(r)
+                          or any(has(norm(r["title"]+" "+r["content"]), t) for t in corrections)]
+                # Prioritize in-window native streams only for livestream requests.
+                ranked.sort(key=lambda r: (event_kind == "livestream" and in_window(r)
+                            and r["live_status"] == "upcoming", relevant(r),
+                            len(terms & tokens(norm(r["title"]+" "+r["content"])))), reverse=True)
+            for r in ranked[:item_limit]:
                 item = dict(r)
                 item["in_requested_window"] = in_window(r)
+                if event_kind in {"concert", "livestream"}:
+                    item["event_kind_match"] = relevant(r)
                 item["content"] = item["content"][:1800]
                 item["title"] = item["title"][:300]
                 result["items"].append(item)
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             if schedule and {"social_events", "social_event_sources", "event_processing_state"} <= tables:
+                grouped_events = {}
                 for row in conn.execute(f"""
                     SELECT e.id,e.event_type,e.title,e.scheduled_at,e.status,e.confidence,e.extraction_method,
                            e.evidence_text,e.updated_at,i.url,i.author,i.source_id,i.published_at,
@@ -282,10 +325,22 @@ def social_search(query, db_path, now=None):
                     JOIN social_items i ON i.id=es.item_id
                     LEFT JOIN event_processing_state p ON p.item_id=i.id
                     WHERE i.source_id IN ({placeholders})
-                    AND julianday(e.scheduled_at)>=julianday(?) AND julianday(e.scheduled_at)<julianday(?)
-                    ORDER BY julianday(e.scheduled_at),e.id LIMIT 16
-                """, (*ids,start.isoformat(),end.isoformat())):
+                    AND ( (? IS NULL OR e.event_type=?) )
+                    AND ((julianday(e.scheduled_at)>=julianday(?) AND julianday(e.scheduled_at)<julianday(?))
+                         OR (? IS NOT NULL AND e.scheduled_at IS NULL AND julianday(i.published_at)>=julianday(?)))
+                    ORDER BY e.scheduled_at IS NULL,julianday(e.scheduled_at),e.id LIMIT ?
+                """, (*ids,event_kind,event_kind,start.isoformat(),end.isoformat(),
+                      event_kind,(now-timedelta(days=30)).isoformat(),event_limit*3)):
                     item = dict(row)
+                    if item["id"] in grouped_events:
+                        previous = grouped_events[item["id"]]
+                        previous["additional_sources"].append({k: item[k] for k in
+                            ("url", "source_id", "published_at", "revision", "processed_revision")})
+                        continue
+                    if len(grouped_events) >= event_limit:
+                        continue
+                    item["additional_sources"] = []
+                    grouped_events[item["id"]] = item
                     item["evidence_text"] = item["evidence_text"][:1000]
                     item["title"] = item["title"][:300]
                     result["events"].append(item)

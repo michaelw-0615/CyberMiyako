@@ -17,7 +17,7 @@ class PersonaRuntimeTests(unittest.TestCase):
             self.assertNotIn(f'"source": "{source}"', prompt)
         self.assertIn("[[BUBBLE]]", prompt)
         self.assertIn("[[NOTE]]", prompt)
-        self.assertIn("live retrieval is not", prompt)
+        self.assertIn("do not themselves enable tools", prompt)
         self.assertIn("A001 is a fictional", prompt)
 
     def test_biography_conflict_removed(self):

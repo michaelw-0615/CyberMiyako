@@ -8,7 +8,8 @@ import sqlite3
 import tempfile
 from contextlib import closing
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
@@ -87,6 +88,48 @@ class ConversationModeTests(unittest.TestCase):
         self.assertEqual(self.history(sid)[-1]["mode"], "assistant")
         self.send(sid, "CONVERSATION", "en-US")
         self.assertEqual(self.session(sid)["language"], "en-US")
+
+    def test_hybrid_only_in_active_conversation_and_context_isolated(self):
+        from hybrid_retrieval import hybrid_retrieve
+        sid = self.client.post("/api/sessions").json()["id"]
+        self.send(sid, "Private assistant context")
+        self.send(sid, "CONVERSATION", "ja-JP")
+        self.send(sid, "ユノちんの来週の配信")
+
+        class Stream:
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self, *args):
+                pass
+            async def __aiter__(self):
+                yield SimpleNamespace(type="response.output_text.delta", delta="test")
+                yield SimpleNamespace(type="response.completed")
+
+        client = MagicMock()
+        client.__aenter__ = AsyncMock(return_value=client)
+        client.__aexit__ = AsyncMock()
+        client.responses.create = AsyncMock(side_effect=lambda **kw: Stream())
+        def offline_retrieve(q, past, **kw):
+            return hybrid_retrieve(q, past, web_enabled=False, embedding_model="",
+                                   social_db=Path(self.temp.name) / "missing.sqlite")
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test"}), \
+             patch.object(self.module, "MOCK", False), \
+             patch.object(self.module, "RETRIEVAL_ENABLED", True), \
+             patch.object(self.module, "HYBRID_RETRIEVAL_ENABLED", True), \
+             patch.object(self.module, "LIVE_WEB_ENABLED", False), \
+             patch.object(self.module, "hybrid_retrieve", side_effect=offline_retrieve) as lookup, \
+             patch("openai.AsyncOpenAI", return_value=client, create=True):
+            self.send(sid, "いつ？")
+            self.assertEqual(lookup.call_count, 1)
+            previous = lookup.call_args.args[1]
+            self.assertTrue(any(m["content"] == "ユノちんの来週の配信" for m in previous))
+            self.assertFalse(any(m["content"] == "Private assistant context" for m in previous))
+            self.assertIn("Hybrid Retrieval Evidence", client.responses.create.call_args.kwargs["instructions"])
+            self.send(sid, "EXIT")
+            self.send(sid, "General question")
+            self.assertEqual(lookup.call_count, 1)
+            self.assertNotIn("Hybrid Retrieval Evidence", client.responses.create.call_args.kwargs["instructions"])
 
 
 if __name__ == "__main__":
