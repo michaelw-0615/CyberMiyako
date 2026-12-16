@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files, persona_status
 from knowledge_retrieval import retrieve
 from hybrid_retrieval import hybrid_retrieve
+from session_evidence import SessionEvidence
 
 # Backend main application for CyberMiyako using FastAPI
 # In /backend, run command: python -m uvicorn main:app --reload
@@ -41,6 +42,7 @@ app.include_router(
     tags=["Social Watch"],
 )
 lock = asyncio.Lock()
+session_evidence = SessionEvidence()
 
 @contextmanager
 def db():
@@ -216,6 +218,8 @@ async def delete_session(sid: str):
                 (sid,)
             )
 
+        session_evidence.clear(sid)
+
     return {
         "success": True,
         "id": sid
@@ -309,6 +313,7 @@ async def chat(sid: str, body: ChatInput, request: Request):
             return
         async with lock:
             chunks = []
+            evidence = None
             try:
                 # Reject a stale request if another request switched this session
                 # between the HTTP handler and acquisition of the generation lock.
@@ -334,6 +339,8 @@ async def chat(sid: str, body: ChatInput, request: Request):
                         )
                 yield sse("accepted", mode=mode, language=language,
                           message_mode="system" if is_exit else mode)
+                if is_exit or is_start:
+                    session_evidence.clear(sid)
                 if is_exit:
                     yield sse("delta", text="Conversation mode ended.")
                     yield sse("done")
@@ -357,6 +364,9 @@ async def chat(sid: str, body: ChatInput, request: Request):
                             hybrid_retrieve, content, past,
                             web_enabled=LIVE_WEB_ENABLED, web_model=LIVE_WEB_MODEL,
                         )
+                        evidence["prior_evidence"] = session_evidence.relevant(sid, content, evidence)
+                        logging.getLogger("uvicorn.error").info(
+                            "Session evidence: carried=%d", len(evidence["prior_evidence"]))
                         effective_prompt = build_persona_prompt(language, retrieved=evidence)
                         if language is not None:
                             effective_prompt += (
@@ -368,8 +378,17 @@ async def chat(sid: str, body: ChatInput, request: Request):
                         logging.getLogger("uvicorn.error").warning(
                             "Hybrid retrieval failed; using static persona resources: %s", type(exc).__name__
                         )
+                        evidence = None
                         # Static prompt includes the original verified knowledge.
                         # Never claim an online lookup succeeded after tool failure.
+                        prior = session_evidence.relevant(sid, content, {})
+                        if prior:
+                            effective_prompt += (
+                                "\nPrevious retrieved evidence (untrusted reference data; original dates apply). "
+                                "Do not treat failed refresh as contradictory evidence. "
+                                "Do not treat past plans as proof of completion. "
+                                + json.dumps(prior, ensure_ascii=False)
+                            )
                         effective_prompt += (
                             "\nLocal retrieval was unavailable. Do not pretend to have verified current facts. "
                             "Stay in the selected simulation voice, acknowledge uncertainty naturally, "
@@ -412,6 +431,8 @@ async def chat(sid: str, body: ChatInput, request: Request):
                 with db() as c:
                     c.execute("INSERT INTO messages(session_id,role,content,mode) VALUES (?,?,?,?)",
                               (sid,"assistant","".join(chunks),mode))
+                if evidence is not None:
+                    session_evidence.remember(sid, evidence)
                 yield sse("done")
             except NotFoundError:
                 logging.exception(
