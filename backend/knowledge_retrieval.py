@@ -10,9 +10,9 @@ import os
 from pathlib import Path
 import re
 import sqlite3
-import unicodedata
 
 from persona_engine import PROJECT_ROOT, KNOWLEDGE_FILES
+from entity_resolution import load_registry, resolve, norm, has
 
 LOG = logging.getLogger(__name__)
 JST = timezone(timedelta(hours=9))
@@ -20,14 +20,14 @@ MAX_STATIC = 32000
 MAX_SOCIAL = 18000
 
 # Search aliases, NOT evidence of actual usage or relationships.
-ENTITY_REGISTRY = json.loads((PROJECT_ROOT / "knowledge/entity_aliases.json").read_text(encoding="utf-8"))
+ENTITY_REGISTRY, ALIAS_DIAGNOSTICS = load_registry(PROJECT_ROOT)
 ENTITIES = {key: tuple(dict.fromkeys([item["canonical"], *item["aliases"]]))
             for key, item in ENTITY_REGISTRY.items()}
 PUBLIC_ENTITIES = {key for key, item in ENTITY_REGISTRY.items() if item["kind"] == "public_entity"}
 
 CONCEPTS = [
     ("concert", "concerts", "live tour", "tour", "tours", "performance", "performances", "演出", "音乐会", "演唱会", "巡演", "ライブ", "公演", "ツアー"),
-    ("livestream", "livestreams", "live stream", "stream", "streams", "配信", "直播", "生放送"),
+    ("livestream", "livestreams", "live stream", "live streaming", "stream", "streams", "streaming", "配信", "直播", "生放送"),
     ("manga", "comic", "illustration", "drawing", "漫画", "まんが", "插画", "绘画", "イラスト", "絵"),
     ("keyboard", "piano", "键盘", "钢琴", "キーボード", "ピアノ"),
     ("anniversary", "周年", "anniversary essay", "記念"),
@@ -44,17 +44,6 @@ STOP = set("a an the is are of to in and for i you your me my do does did what h
 EID = re.compile(r"\bE\d{3}\b")
 
 
-def norm(text):
-    return unicodedata.normalize("NFKC", text).casefold()
-
-
-def has(text, term):
-    term = norm(term)
-    if term.isascii() and term.replace(" ", "").isalnum():
-        return bool(re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", text))
-    return term in text
-
-
 def tokens(text):
     text = norm(text)
     out = set(re.findall(r"[a-z0-9]+", text)) - STOP
@@ -66,7 +55,7 @@ def tokens(text):
 def expanded(query):
     q = norm(query)
     terms = tokens(q)
-    for group in list(ENTITIES.values()) + CONCEPTS:
+    for group in [ENTITIES[e["entity_id"]] for e in resolve(query, ENTITY_REGISTRY)[0]] + CONCEPTS:
         if any(has(q, alias) for alias in group):
             for alias in group:
                 terms.update(tokens(alias))
@@ -149,8 +138,7 @@ def static_search(query, root=PROJECT_ROOT, embedding_model="", focus=None):
     if focus:
         # Exact entity/domain hits receive a modest ranking boost; do not treat
         # an alias or a heading match as proof of a requested detail.
-        entities = [key for key, aliases in ENTITIES.items()
-                    if any(has(norm(query), alias) for alias in aliases)]
+        entities = [e["entity_id"] for e in resolve(query, ENTITY_REGISTRY)[0]]
         for i, row in enumerate(rows):
             body = norm(row["content"])
             matched = sum(any(has(body, a) for a in ENTITIES[key]
@@ -198,6 +186,23 @@ def window(query, now):
             return start, start + timedelta(days=1)
         except ValueError:
             pass
+    # Month/day references without a year are interpreted in the current JST year.
+    md = re.search(r"(?<!\d)(\d{1,2})月\s*(\d{1,2})[日号]", q)
+    if md is None:
+        month_names = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+        en = re.search(r"\b(" + "|".join(month_names) + r")[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b", q)
+        if en:
+            md_values = (month_names.index(en.group(1))+1, int(en.group(2)))
+        else:
+            md_values = None
+    else:
+        md_values = tuple(int(v) for v in md.groups())
+    if md_values:
+        try:
+            start = datetime(day.year, *md_values, tzinfo=JST)
+            return start, start + timedelta(days=1)
+        except ValueError:
+            pass
     if any_of("next month", "下个月", "下月", "来月"):
         start = datetime(day.year + (day.month == 12), day.month % 12 + 1, 1, tzinfo=JST)
         return start, datetime(start.year + (start.month == 12), start.month % 12 + 1, 1, tzinfo=JST)
@@ -209,8 +214,13 @@ def window(query, now):
     if any_of("next week", "下周", "下週", "下星期", "来週"):
         start = day + timedelta(days=7-day.weekday())
         return start, start+timedelta(days=7)
-    if any_of("this week", "本周", "今週"):
+    if any_of("this week", "本周", "这周", "今週"):
         start = day-timedelta(days=day.weekday())
+        return start, start+timedelta(days=7)
+    if any_of("yesterday", "昨天", "昨日"):
+        return day-timedelta(days=1), day
+    if any_of("last week", "上周", "上週", "先週"):
+        start = day-timedelta(days=day.weekday()+7)
         return start, start+timedelta(days=7)
     if any_of("tomorrow", "明天", "明日"):
         return day+timedelta(days=1), day+timedelta(days=2)
@@ -219,7 +229,7 @@ def window(query, now):
     return now, now+timedelta(days=366)
 
 
-def social_search(query, db_path, now=None, *, event_kind=None, target_override=None, limits=None):
+def social_search(query, db_path, now=None, *, event_kind=None, target_override=None, limits=None, cross_member=False, all_members=False):
     now = now or datetime.now(timezone.utc)
     q = norm(query)
     schedule = any(has(q, t) for t in SCHEDULE) and not any(
@@ -236,17 +246,30 @@ def social_search(query, db_path, now=None, *, event_kind=None, target_override=
     # do not become a claim that a primary account is the requested person.
     target = set(target_override) if target_override is not None else (entities or {"miyako", "yumemita"})
     start, end = window(query, now)
+    search_scope = (PUBLIC_ENTITIES | target) if cross_member else target
+    # Match participants, not just the announcing account. A group scope may
+    # include all members only for an explicitly team-wide question.
+    def participant_match(source_id, body):
+        source_entity = source_id.split("_")[0]
+        if source_entity in target and not (
+                cross_member and event_kind == "livestream" and source_entity == "yumemita"
+                and not all_members and target - {"yumemita"}):
+            return True
+        if all_members:
+            return True
+        return any(has(norm(body), a) for k in target - {"yumemita"} for a in ENTITIES.get(k, ())
+                   if len(a) > 1)
     item_limit, event_limit = limits or (12, 16)
     result = {"status": "ok", "checked_at": now.isoformat(), "calendar_timezone": "JST",
               "window_start": start.isoformat(), "window_end": end.isoformat(),
-              "source_scope": sorted(target), "items": [], "events": [], "source_health": []}
+              "source_scope": sorted(search_scope), "requested_targets": sorted(target), "items": [], "events": [], "source_health": []}
     try:
         with closing(sqlite3.connect(Path(db_path).resolve().as_uri()+"?mode=ro", uri=True, timeout=2)) as conn:
             conn.row_factory = sqlite3.Row
             sources = [dict(r) for r in conn.execute("""
                 SELECT s.id,s.name,s.platform,s.enabled,s.poll_interval_minutes,m.last_success_at,m.consecutive_failures
                 FROM sources s LEFT JOIN monitor_state m ON m.source_id=s.id
-            """) if r["id"].split("_")[0] in target]
+            """) if r["id"].split("_")[0] in search_scope]
             for source in sources:
                 try:
                     last = datetime.fromisoformat(source["last_success_at"].replace("Z", "+00:00"))
@@ -264,16 +287,22 @@ def social_search(query, db_path, now=None, *, event_kind=None, target_override=
             # Upcoming native schedules and recent posts (including corrections);
             # do not use an old published_at as a scheduled event time.
             rows = conn.execute(f"""
-                SELECT id,source_id,platform,author,title,content,url,published_at,last_seen_at,
-                       updated_at,live_status,scheduled_at,revision
-                FROM social_items WHERE source_id IN ({placeholders}) AND
-                    ((julianday(scheduled_at)>=julianday(?) AND julianday(scheduled_at)<julianday(?))
-                     OR julianday(published_at)>=julianday(?))
-                ORDER BY CASE WHEN live_status='upcoming' AND julianday(scheduled_at)>=julianday(?)
-                    AND julianday(scheduled_at)<julianday(?) THEN 0 ELSE 1 END,
-                    julianday(published_at) DESC,id DESC LIMIT 200
-            """, (*ids, start.isoformat(), end.isoformat(), (now-timedelta(days=30)).isoformat(),
-                  start.isoformat(), end.isoformat())).fetchall()
+                WITH candidates AS (
+                    SELECT id,source_id,platform,author,title,content,url,published_at,last_seen_at,
+                           updated_at,live_status,scheduled_at,revision,
+                           ROW_NUMBER() OVER (PARTITION BY source_id ORDER BY
+                              CASE WHEN live_status='upcoming' AND julianday(scheduled_at)>=julianday(?)
+                                AND julianday(scheduled_at)<julianday(?) THEN 0 ELSE 1 END,
+                              julianday(published_at) DESC,id DESC) AS source_rank
+                    FROM social_items WHERE source_id IN ({placeholders}) AND
+                        ((julianday(scheduled_at)>=julianday(?) AND julianday(scheduled_at)<julianday(?))
+                         OR julianday(published_at)>=julianday(?))
+                        AND (published_at IS NULL OR julianday(published_at)<=julianday(?))
+                )
+                SELECT * FROM candidates WHERE source_rank<=60
+                ORDER BY source_rank,source_id
+            """, (start.isoformat(), end.isoformat(), *ids, start.isoformat(), end.isoformat(),
+                  (now-timedelta(days=30)).isoformat(), now.isoformat())).fetchall()
             terms = expanded(query)
             def in_window(r):
                 try:
@@ -286,7 +315,7 @@ def social_search(query, db_path, now=None, *, event_kind=None, target_override=
                         any(has(text, t) for t in SCHEDULE) if schedule else False,
                         len(terms & tokens(text)))
             # Keep recent schedule-change posts even when their date differs.
-            ranked = sorted(rows, key=score, reverse=True)
+            ranked = sorted((r for r in rows if participant_match(r["source_id"], r["title"]+" "+r["content"])), key=score, reverse=True)
             if schedule:
                 ranked = [r for r in ranked if r["scheduled_at"] or any(
                     has(norm(r["title"]+" "+r["content"]), t) for t in
@@ -308,6 +337,7 @@ def social_search(query, db_path, now=None, *, event_kind=None, target_override=
                             len(terms & tokens(norm(r["title"]+" "+r["content"])))), reverse=True)
             for r in ranked[:item_limit]:
                 item = dict(r)
+                item.pop("source_rank", None)
                 item["in_requested_window"] = in_window(r)
                 if event_kind in {"concert", "livestream"}:
                     item["event_kind_match"] = relevant(r)
@@ -320,18 +350,24 @@ def social_search(query, db_path, now=None, *, event_kind=None, target_override=
                 for row in conn.execute(f"""
                     SELECT e.id,e.event_type,e.title,e.scheduled_at,e.status,e.confidence,e.extraction_method,
                            e.evidence_text,e.updated_at,i.url,i.author,i.source_id,i.published_at,
-                           i.live_status,i.revision,p.processed_revision
+                           i.live_status,i.revision,p.processed_revision,i.title AS source_title,i.content AS source_content
                     FROM social_events e JOIN social_event_sources es ON es.event_id=e.id
                     JOIN social_items i ON i.id=es.item_id
                     LEFT JOIN event_processing_state p ON p.item_id=i.id
                     WHERE i.source_id IN ({placeholders})
                     AND ( (? IS NULL OR e.event_type=?) )
+                    AND (i.published_at IS NULL OR julianday(i.published_at)<=julianday(?))
                     AND ((julianday(e.scheduled_at)>=julianday(?) AND julianday(e.scheduled_at)<julianday(?))
                          OR (? IS NOT NULL AND e.scheduled_at IS NULL AND julianday(i.published_at)>=julianday(?)))
                     ORDER BY e.scheduled_at IS NULL,julianday(e.scheduled_at),e.id LIMIT ?
-                """, (*ids,event_kind,event_kind,start.isoformat(),end.isoformat(),
-                      event_kind,(now-timedelta(days=30)).isoformat(),event_limit*3)):
+                """, (*ids,event_kind,event_kind,now.isoformat(),start.isoformat(),end.isoformat(),
+                      event_kind,(now-timedelta(days=30)).isoformat(),200)):
                     item = dict(row)
+                    body = " ".join(str(item.get(k) or "") for k in ("title", "evidence_text", "source_title", "source_content"))
+                    if not participant_match(item["source_id"], body):
+                        continue
+                    item.pop("source_title", None)
+                    item.pop("source_content", None)
                     if item["id"] in grouped_events:
                         previous = grouped_events[item["id"]]
                         previous["additional_sources"].append({k: item[k] for k in

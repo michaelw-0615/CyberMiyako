@@ -16,7 +16,8 @@ from urllib.parse import urlsplit, urlunsplit, parse_qs, urlencode
 
 from knowledge_retrieval import (
     PROJECT_ROOT, ENTITY_REGISTRY, ENTITIES, PUBLIC_ENTITIES, CONCEPTS,
-    RECENCY, norm, has, static_search, social_search, window, JST,
+    RECENCY, norm, has, static_search, social_search, window, JST, ALIAS_DIAGNOSTICS,
+    resolve,
 )
 
 LOG = logging.getLogger("uvicorn.error")
@@ -25,7 +26,7 @@ DOMAINS = ("bang-dream.com", "youtube.com", "youtu.be", "x.com", "twitter.com",
 TIME_QUESTION = ("when", "what time", "which day", "什么时候", "何时", "几点", "哪天",
                  "いつ", "何時", "何日")
 FUTURE = ("upcoming", "next", "future", "tomorrow", "plan", "plans", "schedule",
-          "最近", "近期", "接下来", "下次", "下周", "明年", "安排", "计划", "日程",
+          "最近", "近期", "接下来", "下次", "下周", "这周", "本周", "明年", "安排", "计划", "日程",
           "来週", "今後", "次", "来月", "今月", "下个月", "本月", "下月", "this month", "予定", "スケジュール", "明日", "来年", "今週")
 PAST = ("last year", "yesterday", "years ago", "last week", "previous", "过去",
         "之前", "昨天", "上周", "去年", "昨日", "先週", "昨年", "以前")
@@ -45,7 +46,7 @@ def contains(q, terms):
 
 
 def entity_ids(q):
-    return [key for key, aliases in ENTITIES.items() if contains(q, aliases)]
+    return [e["entity_id"] for e in resolve(q, ENTITY_REGISTRY)[0]]
 
 
 def public_url(value):
@@ -88,9 +89,12 @@ def plan_query(query, past=(), now=None):
     now = now or datetime.now(timezone.utc)
     q = norm(query)
     ids = entity_ids(q)
+    # A topic change can contain unrelated names in its first clause.
+    clauses = re.split(r"(?i)\b(?:btw|by the way)\b[.:：]?|对了[：:，,]?|そう言えば|そういえば", q)
+    event_q = clauses[-1] if len(clauses) > 1 and event_kinds(clauses[-1]) else q
     episode_match = EP_RE.search(q)
     episode = int(episode_match.group(1) or episode_match.group(2)) if episode_match else None
-    kinds = event_kinds(q)
+    kinds = event_kinds(event_q)
     context_used = False
     if len(query) <= 90 and contains(q, TIME_QUESTION) and not contains(q, PAST):
         # Nearest earlier user turn only; never treat generated dialogue as evidence.
@@ -104,13 +108,14 @@ def plan_query(query, past=(), now=None):
             if not ids:
                 ids = entity_ids(previous_q)
             q = q + " " + previous_q[:500]
+            event_q = q
             context_used = True
     fictional = episode is not None or contains(q, ("anime", "动画", "アニメ", "剧情", "ゲームのストーリー", "game story"))
     nickname = contains(q, NICKNAME)
-    historical = contains(q, PAST)
-    dynamic = bool(kinds) and not historical and (
-        contains(q, FUTURE) or contains(q, TIME_QUESTION) or contains(q, RECENCY)
-        or contains(q, QUESTION) or context_used
+    historical = contains(event_q, PAST)
+    dynamic = bool(kinds) and (not historical or contains(event_q, TIME_QUESTION + QUESTION)) and (
+        contains(event_q, FUTURE) or contains(event_q, TIME_QUESTION) or contains(event_q, RECENCY)
+        or contains(event_q, QUESTION) or context_used
     )
     # A mention of recent thoughts or an anime scene is not a schedule request.
     if fictional and not contains(q, FUTURE + TIME_QUESTION):
@@ -140,14 +145,21 @@ def plan_query(query, past=(), now=None):
         tasks.insert(0, "public_url")
     # Retain explicit targets, including collaborations. A self-address can
     # broaden results but must not silently remove a requested participant.
-    targets = [k for k in ids if k in PUBLIC_ENTITIES]
+    resolved, ambiguous = resolve(q, ENTITY_REGISTRY)
+    ids = [e["entity_id"] for e in resolved]
+    targets = [k for k in entity_ids(event_q) if k in PUBLIC_ENTITIES]
+    team_wide = contains(event_q, ("rest of the team", "whole team", "all members",
+                                   "other members", "其他成员", "全员", "全員", "メンバー全員"))
+    if "yumemita" in targets and not (set(targets) - {"yumemita"}):
+        team_wide = True
     if not targets:
         targets = ["miyako", "yumemita"]
-    start, end = window(q, now)
+    start, end = window(event_q, now)
     return {"tasks": tasks, "entities": ids, "targets": targets, "episode": episode,
-            "context_used": context_used, "urls": urls, "unsupported_url": bool(explicit_urls and not urls),
+            "context_used": context_used, "urls": urls, "historical": historical, "resolved_entities": resolved,
+            "ambiguous_aliases": ambiguous, "team_wide": team_wide, "unsupported_url": bool(explicit_urls and not urls),
             "window_start": start.isoformat(), "window_end": end.isoformat(),
-            "as_of": now.astimezone(JST).isoformat(), "query": q[:1500]}
+            "as_of": now.astimezone(JST).isoformat(), "query": q[:1500], "event_query": event_q[:1500]}
 
 
 def local_sufficiency(task, rows, social, plan):
@@ -159,8 +171,9 @@ def local_sufficiency(task, rows, social, plan):
             return "candidate" if social["items"] else "missing"
         native = any(r["live_status"] == "upcoming" and r["in_requested_window"]
                      for r in social["items"]) if task == "livestream" else False
-        candidates = bool(social["events"] or social["items"])
-        return "candidate" if native or candidates else "missing"
+        dated = any(r.get("scheduled_at") and r.get("status") not in {"cancelled", "canceled"}
+                    for r in social["events"])
+        return "candidate" if native or dated else "partial" if social["events"] or social["items"] else "missing"
     if task == "fictional":
         episode = plan["episode"]
         if episode is None:
@@ -188,6 +201,9 @@ def local_sufficiency(task, rows, social, plan):
 def research_query(task, plan):
     names = [ENTITY_REGISTRY[k]["canonical"] for k in
              (plan["targets"] if task in {"concert", "livestream", "posts"} else plan["entities"])]
+    if task in {"concert", "livestream"} and plan.get("team_wide"):
+        names = list(dict.fromkeys(names + [ENTITY_REGISTRY[k]["canonical"] for k in
+            ("miyako", "arale", "nonoka", "ritsu", "yuno", "yumemita")]))
     if not names:
         names = ["藤都子", "夢限大みゅーたいぷ"]
     topic = {"concert": "公式 ライブ ツアー 公演 日程 告知 変更 中止",
@@ -206,6 +222,9 @@ def research_query(task, plan):
         topic += " " + " ".join(a for k in plan["entities"] for a in ENTITIES[k]
                                if a in ("ユノちん", "ユノち") and has(plan["query"], a))
     if task in {"concert", "livestream", "posts"}:
+        if task == "livestream":
+            topic += " Search official member and group announcements, including collaborators' accounts; "
+            topic += "look for specific dated announcements and scheduled video URLs, not just channel links."
         topic += f" As of {plan['as_of']}; JST interval {plan['window_start']} to {plan['window_end']}; posts may announce future events before a reservation exists."
     if task == "public_url":
         topic += " " + " ".join(plan["urls"])
@@ -256,6 +275,22 @@ def parse_web_response(payload):
             "observations": observations[:2]}
 
 
+def web_evidence_kind(response):
+    """URL specificity signal only, not verification of the cited claim."""
+    urls = [src["url"] for obs in response.get("observations", []) for src in obs.get("sources", [])]
+    if not urls:
+        return "no_cited_source"
+    for url in urls:
+        p = urlsplit(url)
+        if (re.search(r"/(?:status|posts|reel|p|live|video)/[^/]+", p.path)
+                or (p.hostname == "youtu.be" and p.path.strip("/"))
+                or (p.path == "/watch" and parse_qs(p.query).get("v"))
+                or (p.hostname and p.hostname.endswith("bang-dream.com") and
+                    re.search(r"/(?:events?|live|news)/[^/]+", p.path))):
+            return "specific_source_candidate"
+    return "source_only_or_unclassified"
+
+
 def hybrid_retrieve(query, past=(), *, root=PROJECT_ROOT, social_db=None, embedding_model=None,
                     web_enabled=False, web_model="", now=None, search_fn=web_research):
     started = time.monotonic()
@@ -274,12 +309,23 @@ def hybrid_retrieve(query, past=(), *, root=PROJECT_ROOT, social_db=None, embedd
     for task in plan["tasks"]:
         social = None
         if task in {"concert", "livestream", "posts"}:
-            social = social_search(plan["query"], social_db, now, event_kind=task,
-                                   target_override=plan["targets"], limits=(6, 8))
+            social = social_search(plan["event_query"], social_db, now, event_kind=task,
+                                   target_override=plan["targets"], limits=(6, 8),
+                                   cross_member=task in {"livestream", "concert"}, all_members=plan["team_wide"])
         coverage = local_sufficiency(task, rows, social, plan)
         route = {"task": task, "local_coverage": coverage}
         if social is not None:
             route["social"] = social
+            if task in {"concert", "livestream"}:
+                route["event_evidence"] = {
+                    "native_upcoming_in_window": sum(
+                        r.get("live_status") == "upcoming" and r.get("in_requested_window", False)
+                        for r in social["items"]) if task == "livestream" else 0,
+                    "dated_extracted_candidates": sum(bool(r.get("scheduled_at")) for r in social["events"]),
+                    "undated_extracted_candidates": sum(not r.get("scheduled_at") for r in social["events"]),
+                    "announcement_or_other_items": sum(r.get("live_status") != "upcoming" for r in social["items"]),
+                    "source_status": social["status"],
+                }
         routes.append(route)
         # Live schedules always refresh when enabled. Fiction/nicknames need
         # source-specific evidence; a generic record is not sufficient.
@@ -295,37 +341,60 @@ def hybrid_retrieve(query, past=(), *, root=PROJECT_ROOT, social_db=None, embedd
             continue
         calls += 1
         try:
-            response = search_fn(research_query(task, plan), web_model)
-            web.append({"task": task, **response})
+            search_query = research_query(task, plan)
+            response = search_fn(search_query, web_model)
+            web.append({"task": task, **response, "evidence_kind": web_evidence_kind(response)})
         except Exception as exc:
             # Do not log exception bodies that can contain prompts/credentials.
             LOG.warning("Public web research failed: task=%s error=%s", task, type(exc).__name__)
-            web.append({"task": task, "status": "unavailable", "observations": []})
+            web.append({"task": task, "status": "unavailable", "observations": [],
+                        "error_type": type(exc).__name__,
+                        "http_status": getattr(exc, "status_code", None) if isinstance(getattr(exc, "status_code", None), int) else None})
     # Preserve a bounded total evidence payload; never truncate JSON mid-record.
     for part in web:
         while len(json.dumps(web, ensure_ascii=False)) > 14000 and part["observations"]:
             part["observations"].pop()
         if part["status"] == "cited_search_summary" and not part["observations"]:
             part["status"] = "budget_truncated"
+            part["evidence_kind"] = "no_cited_source"
     # Each route carries a separate context; don't repeat user text or history in
     # the diagnostic plan injected into the prompt.
-    public_plan = {k: v for k, v in plan.items() if k != "query"}
+    public_plan = {k: v for k, v in plan.items() if k not in {"query", "event_query"}}
     LOG.info("Hybrid retrieval: tasks=%s entities=%s context=%s local=%d embeddings=%s coverage=%s web=%s elapsed_ms=%d",
              plan["tasks"], plan["entities"], plan["context_used"], len(rows), semantic,
              [(r["task"], r["local_coverage"], r.get("social", {}).get("status"),
                len(r.get("social", {}).get("items", [])), len(r.get("social", {}).get("events", []))) for r in routes],
              [(r["task"], r["status"]) for r in web], round((time.monotonic()-started)*1000))
+    diagnostics = {"alias_registry": ALIAS_DIAGNOSTICS,
+                   "local_hits": [{"source": r["source"], "heading": r["heading"]} for r in rows],
+                   "web_queries": [{"task": w["task"], "query": research_query(w["task"], plan),
+                                    "status": w["status"]} for w in web],
+                   "elapsed_ms": round((time.monotonic()-started)*1000)}
+    if os.getenv("RETRIEVAL_DEBUG", "").lower() in {"1", "true", "yes"}:
+        LOG.info("Retrieval diagnostics: %s", json.dumps({
+            "resolved_entities": plan["resolved_entities"], "ambiguous_aliases": plan["ambiguous_aliases"],
+            **diagnostics}, ensure_ascii=False))
     return {"knowledge": rows, "embedding_status": semantic, "plan": public_plan,
-            "routes": routes, "web": web}
+            "routes": routes, "web": web, "diagnostics": diagnostics}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Inspect hybrid routing; offline by default")
     parser.add_argument("query")
     parser.add_argument("--web", action="store_true", help="Opt in to paid live public search")
+    parser.add_argument("--as-of", help="ISO timestamp with timezone for reproducible calendar queries")
+    parser.add_argument("--social-db", type=Path, help="Read-only Social Watch snapshot")
     args = parser.parse_args()
+    now = None
+    if args.as_of:
+        try:
+            now = datetime.fromisoformat(args.as_of.replace("Z", "+00:00"))
+            if now.tzinfo is None:
+                raise ValueError("Missing timezone")
+        except ValueError:
+            parser.error("--as-of requires an ISO timestamp with timezone")
     from dotenv import load_dotenv
     load_dotenv(Path(__file__).with_name(".env"))
-    model = os.getenv("LIVE_WEB_MODEL", "").strip() or os.getenv("OPENAI_MODEL", "").strip()
+    model = os.getenv("LIVE_WEB_MODEL", "").strip() or os.getenv("OPENAI_MODEL", "gpt-6.1-terra").strip()
     print(json.dumps(hybrid_retrieve(args.query, embedding_model="", web_enabled=args.web,
-                                     web_model=model), ensure_ascii=False, indent=2))
+                                     web_model=model, now=now, social_db=args.social_db), ensure_ascii=False, indent=2))

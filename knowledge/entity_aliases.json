@@ -1,0 +1,109 @@
+{
+  "miyako": {
+    "canonical": "藤都子",
+    "aliases": [
+      "miyako",
+      "藤都子",
+      "藤 都子",
+      "都子",
+      "藤师",
+      "藤師"
+    ],
+    "kind": "public_entity",
+    "provenance": "Patch A search aliases; not evidence of nickname usage"
+  },
+  "arale": {
+    "canonical": "仲町あられ",
+    "aliases": [
+      "arale",
+      "仲町あられ",
+      "あられ",
+      "阿拉蕾",
+      "仲町阿拉蕾"
+    ],
+    "kind": "public_entity",
+    "provenance": "Patch A search aliases; not evidence of nickname usage"
+  },
+  "nonoka": {
+    "canonical": "宮永ののか",
+    "aliases": [
+      "nonoka",
+      "宮永ののか",
+      "ののか",
+      "乃花",
+      "野乃花",
+      "宮永野乃花",
+      "国王"
+    ],
+    "kind": "public_entity",
+    "provenance": "Patch A search aliases; not evidence of nickname usage"
+  },
+  "ritsu": {
+    "canonical": "峰月律",
+    "aliases": [
+      "ritsu",
+      "峰月律",
+      "律律",
+      "律酱",
+      "りつ",
+      "律",
+      "りっちゃん"
+    ],
+    "kind": "public_entity",
+    "provenance": "Patch A search aliases; not evidence of nickname usage"
+  },
+  "yuno": {
+    "canonical": "千石ユノ",
+    "aliases": [
+      "yuno",
+      "千石ユノ",
+      "ユノ",
+      "ユノちん",
+      "ユノち",
+      "由乃",
+      "千石由乃",
+      "由乃亲"
+    ],
+    "kind": "public_entity",
+    "provenance": "Patch A search aliases; not evidence of nickname usage"
+  },
+  "yumemita": {
+    "canonical": "夢限大みゅーたいぷ",
+    "aliases": [
+      "yumemita",
+      "mugendai mewtype",
+      "夢限大みゅーたいぷ",
+      "ゆめみた",
+      "梦限大",
+      "梦限大MewType",
+      "ymmt",
+      "yume∞mita"
+    ],
+    "kind": "public_entity",
+    "provenance": "Patch A search aliases; not evidence of nickname usage"
+  },
+  "viola": {
+    "canonical": "ビオラ",
+    "aliases": [
+      "viola",
+      "ビオラ",
+      "ヴィオラ",
+      "薇欧拉",
+      "薇歐拉"
+    ],
+    "kind": "fictional_character",
+    "provenance": "Patch A search aliases; not evidence of nickname usage"
+  },
+  "magical_kururu": {
+    "canonical": "マジカルフィジカル☆くるる",
+    "aliases": [
+      "マジカルフィジカル☆くるる",
+      "マジるる",
+      "魔法露露",
+      "Magical Kururu",
+      "Magiruru"
+    ],
+    "kind": "work",
+    "provenance": "E009 canonical title; other aliases supplied in Round 2, for retrieval only; translation not independently verified"
+  }
+}

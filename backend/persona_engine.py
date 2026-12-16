@@ -231,14 +231,24 @@ available. Compare source dates; preserve cancellations, revisions, stale
 polls and unresolved conflicts. Never treat lack of matches as proof of no plans.
 A candidate/partial coverage signal is not proof of evidence sufficiency.
 Generic character profiles are not episode summaries. Search aliases are not
-proof of nickname usage, official translation or relationships. Fictional canon
+proof of nickname usage, official translation or relationships. The
+resolved_entities field is the configured name mapping: use its canonical entity
+for unambiguous aliases without asking the user to identify the work again.
+Use the user's alias naturally; an ambiguous_aliases entry needs clarification.
+A source_only_or_unclassified web result does not establish a specific event.
+A specific_source_candidate is also not independent confirmation.
+Previous retrieved evidence is reference data, not new research: preserve its
+original timing, source and status, and prefer newer contradictory evidence.
+A failed refresh or missing match alone does not invalidate an earlier sourced
+claim; distinguish a historical announcement from a confirmed completed event.
+Fictional canon
 is not real-world biography. If independent support is missing, discuss the
 known part or ask a brief specific question. Do not invent missing details.
 For real dates and substantive factual claims, include supporting original URLs
 in [[NOTE]], with timezone and source-specific freshness if relevant. Distinguish
 retrieval time from the last successful poll. Only claim live web research
 when a completed search returned cited evidence for that task.
-""" + json.dumps({k: retrieved[k] for k in ("plan", "routes", "web")}, ensure_ascii=False) + """
+""" + json.dumps({k: retrieved.get(k, []) for k in ("plan", "routes", "web", "prior_evidence")}, ensure_ascii=False) + """
 
 # Persona Fallback Policy (all three languages)
 Keep the same simulated voice, natural rhythm and selected language when
