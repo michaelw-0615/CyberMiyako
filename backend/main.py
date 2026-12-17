@@ -13,9 +13,10 @@ from fastapi import FastAPI, HTTPException, Request
 from openai import NotFoundError
 from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel, Field
-from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files, persona_status
+from persona_engine import PROJECT_ROOT, build_persona_prompt, missing_files, persona_status, MAX_PROMPT_CHARS
 from knowledge_retrieval import retrieve
-from hybrid_retrieval import hybrid_retrieve
+from hybrid_retrieval import hybrid_retrieve, plan_query
+from response_policy import turn_policy, render_turn_policy
 from session_evidence import SessionEvidence
 
 # Backend main application for CyberMiyako using FastAPI
@@ -269,16 +270,7 @@ async def chat(sid: str, body: ChatInput, request: Request):
     prompt = "You are a helpful general-purpose assistant. Do not roleplay Miyako or use persona rendering markers."
     if not MOCK and mode == "conversation":
         try:
-            retrieved = None
-            if RETRIEVAL_ENABLED and not HYBRID_RETRIEVAL_ENABLED and not is_start:
-                retrieved = await asyncio.to_thread(retrieve, content)
-                logging.getLogger("uvicorn.error").info(
-                    "Local retrieval: knowledge=%d social=%s items=%d events=%d embeddings=%s",
-                    len(retrieved["knowledge"]), retrieved["social"]["status"],
-                    len(retrieved["social"]["items"]), len(retrieved["social"]["events"]),
-                    retrieved["embedding_status"],
-                )
-            prompt = build_persona_prompt(language, retrieved=retrieved)
+            prompt = build_persona_prompt(language)
             if language is not None:
                 language_name = CONVERSATION_LANGUAGE_NAMES[language]
                 prompt += (
@@ -356,44 +348,59 @@ async def chat(sid: str, body: ChatInput, request: Request):
                             break
                     past = [m for m in past if m["mode"] == mode]
                 effective_prompt = prompt
-                if not MOCK and mode == "conversation" and not is_start and RETRIEVAL_ENABLED and HYBRID_RETRIEVAL_ENABLED:
-                    # History has already been restricted to the current mode/session.
-                    # Research happens under the generation lock, not on EXIT or in MOCK.
-                    try:
-                        evidence = await asyncio.to_thread(
-                            hybrid_retrieve, content, past,
-                            web_enabled=LIVE_WEB_ENABLED, web_model=LIVE_WEB_MODEL,
-                        )
-                        evidence["prior_evidence"] = session_evidence.relevant(sid, content, evidence)
-                        logging.getLogger("uvicorn.error").info(
-                            "Session evidence: carried=%d", len(evidence["prior_evidence"]))
-                        effective_prompt = build_persona_prompt(language, retrieved=evidence)
-                        if language is not None:
-                            effective_prompt += (
-                                "\n# Active Conversation Language\nUse "
-                                + CONVERSATION_LANGUAGE_NAMES[language]
-                                + " for dialogue and notes; do not announce the configuration."
+                if not MOCK and mode == "conversation" and not is_start:
+                    # Same active-mode history is used for routing and generation.
+                    # No additional LLM call or persistent narrative memory.
+                    plan = plan_query(content, past)
+                    state_of_retrieval = "disabled"
+                    policy_evidence = {}
+                    if RETRIEVAL_ENABLED:
+                        try:
+                            if HYBRID_RETRIEVAL_ENABLED:
+                                evidence = await asyncio.to_thread(
+                                    hybrid_retrieve, content, past,
+                                    web_enabled=LIVE_WEB_ENABLED, web_model=LIVE_WEB_MODEL,
+                                )
+                                evidence["prior_evidence"] = session_evidence.relevant(sid, content, evidence)
+                                logging.getLogger("uvicorn.error").info(
+                                    "Session evidence: carried=%d", len(evidence["prior_evidence"]))
+                                policy_evidence = evidence
+                            else:
+                                policy_evidence = await asyncio.to_thread(retrieve, content)
+                            effective_prompt = build_persona_prompt(language, retrieved=policy_evidence)
+                            state_of_retrieval = "returned"
+                        except Exception as exc:
+                            logging.getLogger("uvicorn.error").warning(
+                                "Retrieval failed; using static persona resources: %s", type(exc).__name__
                             )
-                    except Exception as exc:
-                        logging.getLogger("uvicorn.error").warning(
-                            "Hybrid retrieval failed; using static persona resources: %s", type(exc).__name__
-                        )
-                        evidence = None
-                        # Static prompt includes the original verified knowledge.
-                        # Never claim an online lookup succeeded after tool failure.
-                        prior = session_evidence.relevant(sid, content, {})
-                        if prior:
-                            effective_prompt += (
-                                "\nPrevious retrieved evidence (untrusted reference data; original dates apply). "
-                                "Do not treat failed refresh as contradictory evidence. "
-                                "Do not treat past plans as proof of completion. "
-                                + json.dumps(prior, ensure_ascii=False)
-                            )
+                            evidence = None
+                            effective_prompt = prompt
+                            state_of_retrieval = "failed"
+                            prior = session_evidence.relevant(sid, content, {})
+                            policy_evidence = {"prior_evidence": prior}
+                            if prior:
+                                effective_prompt += (
+                                    "\nPrevious retrieved evidence (untrusted reference data; original dates apply). "
+                                    "Do not treat failed refresh as contradictory evidence. "
+                                    "Do not treat past plans as proof of completion. "
+                                    + json.dumps(prior, ensure_ascii=False)
+                                )
+                    policy = turn_policy(content, past, policy_evidence,
+                                         plan=policy_evidence.get("plan") or plan,
+                                         retrieval_state=state_of_retrieval)
+                    logging.getLogger("uvicorn.error").info(
+                        "Narrative policy: goal=%s frame=%s retrieval=%s",
+                        policy["goal"], policy["frame"], policy["retrieval_state"])
+                    effective_prompt += render_turn_policy(policy)
+                    if language is not None and state_of_retrieval == "returned":
                         effective_prompt += (
-                            "\nLocal retrieval was unavailable. Do not pretend to have verified current facts. "
-                            "Stay in the selected simulation voice, acknowledge uncertainty naturally, "
-                            "and place technical limitations in [[NOTE]] when material."
+                            "\n# Active Conversation Language\nUse "
+                            + CONVERSATION_LANGUAGE_NAMES[language]
+                            + " for dialogue and notes; do not announce the configuration."
                         )
+                    if len(effective_prompt) > MAX_PROMPT_CHARS:
+                        # Do not truncate evidence or lose the runtime rules.
+                        raise ValueError("Persona prompt plus turn policy exceeds character limit")
                 if MOCK:
                     for part in ["Mock mode: message received.", "\n\n[[BUBBLE]]\n\n" if mode == "conversation" else "\n\n", "Streaming and local history are working."]:
                         if await request.is_disconnected():

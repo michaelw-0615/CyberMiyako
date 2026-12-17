@@ -126,10 +126,44 @@ class ConversationModeTests(unittest.TestCase):
             self.assertTrue(any(m["content"] == "ユノちんの来週の配信" for m in previous))
             self.assertFalse(any(m["content"] == "Private assistant context" for m in previous))
             self.assertIn("Hybrid Retrieval Evidence", client.responses.create.call_args.kwargs["instructions"])
+            self.assertIn("S2 Active Turn Policy", client.responses.create.call_args.kwargs["instructions"])
             self.send(sid, "EXIT")
             self.send(sid, "General question")
             self.assertEqual(lookup.call_count, 1)
             self.assertNotIn("Hybrid Retrieval Evidence", client.responses.create.call_args.kwargs["instructions"])
+
+            self.assertNotIn("S2 Active Turn Policy", client.responses.create.call_args.kwargs["instructions"])
+            self.send(sid, "CONVERSATION", "en-US")
+            self.assertNotIn("S2 Active Turn Policy", client.responses.create.call_args.kwargs["instructions"])
+            # Failure still sends the turn policy and does not claim a lookup.
+            lookup.side_effect = RuntimeError("offline")
+            self.send(sid, "I really enjoyed your last stream.")
+            prompt = client.responses.create.call_args.kwargs["instructions"]
+            self.assertIn("S2 Active Turn Policy", prompt)
+            self.assertIn('"retrieval_state": "failed"', prompt)
+            self.assertIn('"goal": "social_reaction"', prompt)
+            self.assertNotIn("Hybrid Retrieval Evidence", prompt)
+            with patch.object(self.module, "HYBRID_RETRIEVAL_ENABLED", False), \
+                 patch.object(self.module, "retrieve", return_value={
+                     "knowledge": [], "social": {"status": "not_requested", "items": [], "events": []},
+                     "embedding_status": "disabled"}):
+                self.send(sid, "If you could write a manga with another member, who would you choose?")
+                prompt = client.responses.create.call_args.kwargs["instructions"]
+                self.assertIn("Local Retrieval Evidence", prompt)
+                self.assertIn('"goal": "hypothetical"', prompt)
+                self.assertIn('"retrieval_state": "returned"', prompt)
+            with patch.object(self.module, "HYBRID_RETRIEVAL_ENABLED", False), \
+                 patch.object(self.module, "retrieve", side_effect=RuntimeError("offline")):
+                self.send(sid, "Any upcoming livestreams?")
+                prompt = client.responses.create.call_args.kwargs["instructions"]
+                self.assertIn('"goal": "factual"', prompt)
+                self.assertIn('"retrieval_state": "failed"', prompt)
+            with patch.object(self.module, "RETRIEVAL_ENABLED", False):
+                self.send(sid, "How do you feel about Viola in episode 12?")
+                prompt = client.responses.create.call_args.kwargs["instructions"]
+                self.assertIn('"frame": "canon"', prompt)
+                self.assertIn('"retrieval_state": "disabled"', prompt)
+                self.assertIn("The selected conversation language is English", prompt)
 
 
 if __name__ == "__main__":
