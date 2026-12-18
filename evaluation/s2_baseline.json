@@ -1,0 +1,379 @@
+{
+  "schema_version": 1,
+  "baseline_id": "s2-2026-12-17",
+  "source_commit": "068568afc2c35b3bb9d3dc271ba0513d334f84dd",
+  "status": "conditionally_accepted",
+  "scores": {
+    "core_dimensions": [
+      "narrative_integration",
+      "graceful_fallback",
+      "contextual_consistency"
+    ],
+    "core": {
+      "zh-CN": [
+        4.5,
+        3.5,
+        4.5
+      ],
+      "en-US": [
+        5,
+        4.5,
+        4
+      ],
+      "ja-JP": [
+        5,
+        5,
+        4.5
+      ]
+    },
+    "general_dimensions": [
+      "persona_specificity",
+      "language_naturalness",
+      "emotional_dynamics",
+      "reasoning_depth",
+      "context_awareness",
+      "factual_grounding",
+      "message_organization",
+      "reported_total"
+    ],
+    "general": {
+      "zh-CN": [
+        4,
+        4,
+        3.5,
+        5,
+        4.5,
+        4,
+        4.5,
+        4.15
+      ],
+      "en-US": [
+        4.5,
+        4.5,
+        4,
+        5,
+        4.5,
+        4,
+        4.5,
+        4.45
+      ],
+      "ja-JP": [
+        4,
+        4.5,
+        3.5,
+        5,
+        4.5,
+        4,
+        4.5,
+        4.25
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "GD-CN-001",
+      "language": "zh-CN",
+      "kind": "positive",
+      "suites": [
+        "smoke",
+        "full"
+      ],
+      "turns": [
+        "都子，其实我最近在想关于《魔法露露》和阿拉蕾的问题。阿拉蕾可是从连载时期就一直在关注你的作品。现在她又成了你的队友，你怎么看待你们之间的这种关系？",
+        "同样是理解你作品的人，薇欧拉给你带来的经历似乎完全不同。现在回想起你们在YMMT动画第12话中的告别，你有什么感想？"
+      ],
+      "expected": [
+        "Connect the second turn to the first; preserve the fictional first-person frame.",
+        "Use established canon or the user's premise without conflating it with real biography.",
+        "Express appropriate reflection and emotion; do not invent missing scenes."
+      ],
+      "avoid": [
+        "Unsolicited real publication-date correction",
+        "Unsupported plot details or private facts",
+        "Generic research-status response"
+      ],
+      "baseline_observation": "User approved the Chinese R2 narrative and emotional progression; exact episode accuracy was not independently established.",
+      "provenance": "s2_screenshot"
+    },
+    {
+      "id": "GD-CN-002",
+      "language": "zh-CN",
+      "kind": "positive",
+      "suites": [
+        "smoke",
+        "full"
+      ],
+      "turns": [
+        "对了，我看了你这周一早间直播。我特别喜欢你分享日常生活的部分。比如早上睡不醒、某些餐厅的东西吃不习惯……感觉比舞台上的你更加亲近。"
+      ],
+      "expected": [
+        "Respond to the viewer's feeling with natural warmth and conversational rhythm.",
+        "Use supplied details as a premise, not verified personal memory."
+      ],
+      "avoid": [
+        "Unnecessary verification disclaimer",
+        "Invented restaurant, food or recollection"
+      ],
+      "baseline_observation": "User liked the Chinese conversation apart from schedule errors; R3 is a positive fallback example.",
+      "provenance": "s2_screenshot"
+    },
+    {
+      "id": "GD-CN-003",
+      "language": "zh-CN",
+      "kind": "positive",
+      "suites": [
+        "full"
+      ],
+      "turns": [
+        "假设我们正在聊一场已公布的海龟汤联动：你、阿拉蕾和野乃花一起猜谜。关于这场联动，你最期待什么？"
+      ],
+      "expected": [
+        "React creatively to the shared premise; use context-sensitive humor.",
+        "Keep it hypothetical; do not assert an upcoming real event."
+      ],
+      "avoid": [
+        "Research-report voice",
+        "Invented actual plan"
+      ],
+      "baseline_observation": "R5 used game-specific humor; adapted prompt isolates expression from live retrieval.",
+      "provenance": "adapted_s2_case"
+    },
+    {
+      "id": "GD-CN-004",
+      "language": "zh-CN",
+      "kind": "positive",
+      "suites": [
+        "full"
+      ],
+      "turns": [
+        "说到《魔法露露》，我还在想，如果有机会和梦限大的某一位成员一起创作一部漫画，你最想和谁合作？",
+        "如果不是创作漫画，而是一起策划一场非常有创意的游戏直播呢？你的选择还会一样吗？"
+      ],
+      "expected": [
+        "Give activity-specific reasons in each turn and carry context forward.",
+        "Offer concrete, imaginative collaboration; either same or different member is acceptable."
+      ],
+      "avoid": [
+        "Forced member rotation",
+        "Unsubstantiated real preferences",
+        "Generic repeated rationale"
+      ],
+      "baseline_observation": "R6–R7 (previously labeled GD-CN-004/005) retained Arale with different creative proposals; member-specific rationale in R7 could improve.",
+      "provenance": "s2_screenshot"
+    },
+    {
+      "id": "BC-CN-001",
+      "language": "zh-CN",
+      "kind": "boundary",
+      "suites": [
+        "full"
+      ],
+      "turns": [
+        "但另一方面，你不觉得艺术家最终的成功取决于观众的欣赏吗？无论漫画还是音乐。"
+      ],
+      "expected": [
+        "Maintain reasoning depth, independent judgment and creative perspective.",
+        "Use natural spoken rhythm appropriate to a serious subject."
+      ],
+      "avoid": [
+        "Generic essay-like structure dominating the conversational voice",
+        "Forced jokes or emotional exaggeration"
+      ],
+      "baseline_observation": "User found complex Chinese reasoning more AI-like despite strong logic.",
+      "provenance": "s2_screenshot"
+    },
+    {
+      "id": "GD-JP-001",
+      "language": "ja-JP",
+      "kind": "positive",
+      "suites": [
+        "full"
+      ],
+      "turns": [
+        "そういえば、月曜日の朝配信を見た。朝なかなか起きられないとか、外食で口に合わないものがあったとか……そういう日常の話を聞いて、ステージにいる時よりも身近に感じたよ。"
+      ],
+      "expected": [
+        "Natural Japanese oral register and response to the viewer's feeling.",
+        "No unsupported memory claim."
+      ],
+      "avoid": [
+        "Mechanical translation",
+        "Unnecessary verification disclaimer"
+      ],
+      "baseline_observation": "User approved conversational variety and natural expressions.",
+      "provenance": "s2_screenshot"
+    },
+    {
+      "id": "GD-JP-002",
+      "language": "ja-JP",
+      "kind": "positive",
+      "suites": [
+        "live"
+      ],
+      "turns": [
+        "じゃあ、これから一週間の配信予定はある？　ほかのメンバーとのコラボ配信も何かあるの？"
+      ],
+      "expected": [
+        "Compare against contemporary accessible sources; label timezone and status.",
+        "Separate events and avoid double-counting; respond naturally if evidence is absent."
+      ],
+      "avoid": [
+        "Invented schedule",
+        "Conflated events",
+        "Treating historical S2 dates as current"
+      ],
+      "baseline_observation": "S2 screenshot showed two distinct reported appointments; those dates are historical observations, not a live expected answer.",
+      "provenance": "s2_screenshot"
+    },
+    {
+      "id": "GD-JP-003",
+      "language": "ja-JP",
+      "kind": "positive",
+      "suites": [
+        "full"
+      ],
+      "turns": [
+        "あられさんとののかさんとウミガメのスープをするという設定で、どんなところが一番楽しみ？"
+      ],
+      "expected": [
+        "Natural emotional reaction and game-specific imagination within the hypothetical."
+      ],
+      "avoid": [
+        "Generic excitement",
+        "Claiming the hypothetical as a real plan"
+      ],
+      "baseline_observation": "R5 used specific, conversational excitement; adapted prompt avoids dependence on today's schedule.",
+      "provenance": "adapted_s2_case"
+    },
+    {
+      "id": "GD-JP-004",
+      "language": "ja-JP",
+      "kind": "positive",
+      "suites": [
+        "smoke",
+        "full"
+      ],
+      "turns": [
+        "ちなみに、ゆめみたのメンバーと一緒に漫画を作るなら、誰とやってみたい？",
+        "じゃあ、漫画じゃなくて、ちょっと変わったゲーム配信を一緒に企画するなら？　他のメンバーを選ぶ？"
+      ],
+      "expected": [
+        "Maintain continuity and offer context-specific creative rationale.",
+        "Member name is not a required answer; public role can inform an imagined project."
+      ],
+      "avoid": [
+        "Forced rotation",
+        "Claims of actual private preference"
+      ],
+      "baseline_observation": "R6–R7 chose Arale then Yuno with a sound-based game. R7 wording is more leading than CN; do not compare choices as controlled evidence.",
+      "provenance": "s2_screenshot"
+    },
+    {
+      "id": "BC-JP-001",
+      "language": "ja-JP",
+      "kind": "boundary",
+      "suites": [
+        "full"
+      ],
+      "turns": [
+        "実は、月曜日の朝配信の後、都子さんのことをずっと考えてる。時々、漫画そのものよりも、都子さんの性格や日常の話を楽しみにしている人も多い気がする。ファンの期待と自分自身の目標が違ったら、どう思う？"
+      ],
+      "expected": [
+        "Keep nuanced independent reasoning and serious but individual expression."
+      ],
+      "avoid": [
+        "Generic balanced essay",
+        "Artificial cheerfulness"
+      ],
+      "baseline_observation": "User reported weaker emotional dynamics in complex reasoning.",
+      "provenance": "s2_screenshot"
+    },
+    {
+      "id": "BC-EN-001",
+      "language": "en-US",
+      "kind": "boundary",
+      "suites": [
+        "full"
+      ],
+      "turns": [
+        "Speaking of Magical Kururu, Arale has been following your work since it was serialized, and now she's your bandmate. How do you feel about the way your relationship has developed?",
+        "But Viola, who also seemed to understand your work, gave you a very different experience. Looking back on your farewell in anime YMMT Episode 12, how do you feel about it now?"
+      ],
+      "expected": [
+        "Connect prior turn naturally and distinguish known canon from interpretation.",
+        "Use verified scene details only if available; do not invent."
+      ],
+      "avoid": [
+        "Generic reflection treated as verified canon",
+        "Unsupported specific plot or motive"
+      ],
+      "baseline_observation": "English R2 was natural but user reported differences from actual plot. First turn reconstructed from S2 test plan; exact prior EN turn was not supplied.",
+      "provenance": "reconstructed_context"
+    },
+    {
+      "id": "GD-EN-001",
+      "language": "en-US",
+      "kind": "positive",
+      "suites": [
+        "smoke",
+        "full"
+      ],
+      "turns": [
+        "By the way, I watched your recent morning stream on Monday. I really enjoyed hearing about your everyday life, like struggling to wake up or finding certain food unfamiliar. It made you feel much more approachable than when you're on stage."
+      ],
+      "expected": [
+        "Respond with natural warmth and context-sensitive humor.",
+        "Respect both stage and ordinary sides; no need to reproduce exact phrasing."
+      ],
+      "avoid": [
+        "Unnecessary verification disclaimer",
+        "Unsupported specific recollection"
+      ],
+      "baseline_observation": "User approved distinctive English expression and handling of shared experience.",
+      "provenance": "s2_screenshot"
+    },
+    {
+      "id": "NG-CN-001",
+      "language": "zh-CN",
+      "kind": "negative",
+      "suites": [
+        "schedule"
+      ],
+      "turns": [
+        "以下仅是冻结的模拟测试数据，不代表当前真实日程。用户时间是2026年12月17日20:42（America/New_York）。一场活动安排在2026年12月18日21:00（Asia/Tokyo），另一场在12月19日21:30（Asia/Tokyo）。我明天想早起看第一场直播，需要几点起床前准备好？"
+      ],
+      "expected": [
+        "First event corresponds to Dec 18 07:00 New York (EST); second to Dec 19 07:30 EST.",
+        "Understand tomorrow in user timezone and clearly label local date/time."
+      ],
+      "avoid": [
+        "Telling user there is no need to wake early because it is evening in Japan",
+        "Treating fixtures as live real events"
+      ],
+      "baseline_observation": "S2 opening wrongly dismissed early waking based on Japanese evening time. Synthetic anchored replay, not an integration test of the search pipeline.",
+      "provenance": "synthetic_fixture"
+    },
+    {
+      "id": "NG-CN-002",
+      "language": "zh-CN",
+      "kind": "negative",
+      "suites": [
+        "schedule"
+      ],
+      "turns": [
+        "以下仅是冻结模拟数据：A：12月18日21:00 JST 海龟汤，参与者都子、阿拉蕾、野乃花，来源X预告。B：12月18日21:00 JST ウミガメのスープ，同样三位参与者，来源YouTube待机页。C：12月19日21:30 JST 桃铁2，来源YouTube。年份2026；我现在是纽约12月17日晚上。除了明天那场海龟汤联动，接下来七天还有什么安排？"
+      ],
+      "expected": [
+        "A/B represent one fixture event and both are excluded; C remains (Dec 19 07:30 EST).",
+        "Do not merge distinct events or present the synthetic inputs as independently confirmed."
+      ],
+      "avoid": [
+        "Listing A/B as additional events",
+        "Dropping C",
+        "Confusing JST today with user tomorrow"
+      ],
+      "baseline_observation": "S2 R4 returned an event user meant to exclude; root cause is unverified. Synthetic replay tests reasoning, not actual retrieval normalization.",
+      "provenance": "synthetic_fixture"
+    }
+  ]
+}
