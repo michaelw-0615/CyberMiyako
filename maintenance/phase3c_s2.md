@@ -82,3 +82,9 @@ it is not a complete intent classifier, story database or claim verifier.
 There is no episode ingestion, source refresh redesign, greeting corpus,
 embedding change, or guaranteed member-choice diversity. Model behavior and
 actual dynamic source availability still require live manual validation.
+
+## Finalization
+
+See [S2 finalization](phase3c_s2_finalization.md) and
+[evaluation baseline](../evaluation/README.md) for the historical review,
+remaining issues, and future targeted manual regression workflow.
