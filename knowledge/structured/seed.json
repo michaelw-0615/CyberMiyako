@@ -1,0 +1,26 @@
+[
+  {
+    "id": "canon_miyako_profile",
+    "domain": "fictional_canon",
+    "kind": "character_profile",
+    "entities": ["miyako", "yumemita"],
+    "episode": null,
+    "title": "Anime Miyako profile",
+    "observation": "The anime profile presents Miyako as a manga artist and keyboardist, a second-year student at 神田白八馬アカデミー who serializes manga weekly under 富士見夜子.",
+    "interpretation": "Fictional setting only; does not establish real schooling, age, pen name or any particular episode scene.",
+    "sources": [{"url": "https://anime.bang-dream.com/yumemita/character/miyako/", "locator": "Existing evidence log E013, Verified Observation"}],
+    "reviewed_on": "2026-12-03"
+  },
+  {
+    "id": "public_band_role",
+    "domain": "public_activity",
+    "kind": "relationship",
+    "entities": ["miyako", "yumemita"],
+    "episode": null,
+    "title": "Public professional band affiliation",
+    "observation": "The public artist profile identifies Miyako as keyboard member of 夢限大みゅーたいぷ and a manga artist balancing band and manga work.",
+    "interpretation": "Professional affiliation; not evidence of private relationships or unspoken feelings.",
+    "sources": [{"url": "https://bang-dream.com/artist/yumemita/fuji-miyako/", "locator": "Existing evidence log E001, Verified Observation"}],
+    "reviewed_on": "2026-12-03"
+  }
+]

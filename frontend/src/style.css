@@ -556,3 +556,22 @@ th {
         margin: 16px auto;
     }
 }
+
+/* Chat attachments retain the existing conversation layout and theme. */
+.chat-composer { flex-wrap: wrap; }
+.chat-composer > .chat-attachment-list { flex: 0 0 100%; }
+.chat-composer .attach-button { align-self: end; font-size: 22px; padding: 5px 13px; }
+.chat-attachment-list { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; min-width: 0; }
+.chat-attachment-chip {
+    display: flex; align-items: center; gap: 8px;
+    max-width: min(100%, 320px); min-width: 0;
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 6px 8px; background: var(--panel); color: inherit;
+    text-decoration: none;
+}
+.chat-attachment-chip img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
+.chat-attachment-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chat-attachment-chip button { align-self: center; padding: 2px 7px; }
+.saved-attachments { justify-content: flex-end; margin-bottom: 6px; }
+.saved-attachments .chat-attachment-chip { flex-direction: column; align-items: flex-start; }
+.saved-attachments .chat-attachment-chip img { width: auto; height: auto; max-width: 260px; max-height: 200px; object-fit: contain; }

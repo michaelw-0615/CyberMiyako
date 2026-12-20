@@ -10,6 +10,8 @@ import { createRoot } from 'react-dom/client';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { remarkCjkAutolinks } from './chatLinks';
+import { ACCEPT, combinedFiles, encodeFile, DraftAttachments, SavedAttachments } from './chatAttachments';
+import type { Attachment } from './chatAttachments';
 
 import SocialWatch from './social/SocialWatch';
 import { useDesktopAlerts } from './social/desktopAlerts';
@@ -38,6 +40,7 @@ type Message = {
     id?: number;
     created_at?: string;
     mode?: MessageMode;
+    attachments?: Attachment[];
 };
 
 type ParsedMessage = {
@@ -351,9 +354,11 @@ function MessageMarkdown({
 
 function MessageView({
     message,
+    sid,
     streaming = false
 }: {
     message: Message;
+    sid: string;
     streaming?: boolean;
 }) {
 
@@ -381,18 +386,10 @@ function MessageView({
                     }}
                 >
 
-                    <div
-                        className="bubble"
-                        style={{
-                            maxWidth: '100%'
-                        }}
-                    >
-
-                        <MessageMarkdown
-                            text={message.content}
-                        />
-
-                    </div>
+                    <SavedAttachments sid={sid} files={message.attachments} />
+                    {message.content && <div className="bubble" style={{ maxWidth: '100%' }}>
+                        <MessageMarkdown text={message.content} />
+                    </div>}
 
                     {time && (
 
@@ -675,6 +672,13 @@ function App() {
 
     const [draft, setDraft] =
         useState('');
+    const [files, setFiles] = useState<File[]>([]);
+    const fileInput = useRef<HTMLInputElement>(null);
+    function addFiles(incoming: File[]) {
+        if (running.current || awaitingLanguage || !sid) return;
+        try { setFiles(combinedFiles(files, incoming)); setError(''); }
+        catch (e) { setError(String(e)); }
+    }
 
     const [busy, setBusy] =
         useState(false);
@@ -797,6 +801,7 @@ function App() {
             setSid(id);
             setMessages(list);
             setDraft('');
+            setFiles([]);
             setActiveView('chat');
 
         } catch (e) {
@@ -846,6 +851,7 @@ function App() {
             setSid(session.id);
             setMessages([]);
             setDraft('');
+            setFiles([]);
             setActiveView('chat');
 
             await refresh();
@@ -1004,6 +1010,7 @@ function App() {
                 setSid('');
                 setMessages([]);
                 setDraft('');
+                setFiles([]);
 
                 if (remaining.length > 0) {
 
@@ -1287,9 +1294,10 @@ function App() {
     ) {
 
         const content = (overrideContent ?? draft).trim();
+        const selectedFiles = overrideContent === undefined ? files : [];
 
         if (
-            !content ||
+            (!content && !selectedFiles.length) ||
             !sid ||
             running.current ||
             activeView !== 'chat'
@@ -1297,6 +1305,10 @@ function App() {
             return;
         }
 
+        if (files.length && ['CONVERSATION', 'EXIT'].includes(content.toUpperCase())) {
+            setError('Remove attachments before sending a mode command.');
+            return;
+        }
         if (content.toUpperCase() === 'CONVERSATION' && !selectedLanguage) {
             setLanguagePendingSession(sid);
             setDraft('');
@@ -1320,6 +1332,7 @@ function App() {
         setError('');
         setOpenMenu(null);
         setDraft('');
+        setFiles([]);
 
         const id = sid;
 
@@ -1360,6 +1373,8 @@ function App() {
 
         try {
 
+            const encoded = await Promise.all(selectedFiles.map(encodeFile));
+            if (abortController.signal.aborted) throw new Error('Send cancelled.');
             const response = await fetch(
 
                 '/api/sessions/' +
@@ -1375,7 +1390,8 @@ function App() {
 
                     body: JSON.stringify({
                         content,
-                        language
+                        language,
+                        attachments: encoded
                     }),
 
                     signal: abortController.signal
@@ -1427,6 +1443,10 @@ function App() {
                     case 'accepted':
 
                         accepted = true;
+                        if (Array.isArray(event.attachments)) {
+                            setMessages(previous => previous.map((message, index) =>
+                                index === previous.length - 2 ? {...message, attachments: event.attachments} : message));
+                        }
                         setSessions(previous => previous.map(session =>
                             session.id === id
                                 ? { ...session, mode: event.mode, language: event.language }
@@ -1558,7 +1578,7 @@ function App() {
             // did not acknowledge the request.
 
             if (!accepted) {
-
+                setFiles(selectedFiles);
                 setDraft(previous =>
                     previous || content
                 );
@@ -2194,6 +2214,7 @@ function App() {
                                     }
 
                                     message={message}
+                                    sid={sid}
 
                                     streaming={
 
@@ -2253,6 +2274,15 @@ function App() {
                         <form
 
                             className="chat-composer"
+                            onDragOver={event => {
+                                if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+                            }}
+                            onDrop={event => {
+                                if (event.dataTransfer.files.length) {
+                                    event.preventDefault();
+                                    addFiles(Array.from(event.dataTransfer.files));
+                                }
+                            }}
 
                             onSubmit={event => {
 
@@ -2264,9 +2294,26 @@ function App() {
 
                         >
 
+                            <DraftAttachments files={files} disabled={busy}
+                                remove={i => setFiles(previous => previous.filter((_, index) => index !== i))} />
+                            <input type="file" ref={fileInput} accept={ACCEPT} multiple hidden
+                                onChange={event => {
+                                    addFiles(Array.from(event.target.files ?? []));
+                                    event.target.value = '';
+                                }} />
+                            <button type="button" className="attach-button" aria-label="Attach files"
+                                title="Attach images or documents" disabled={busy || awaitingLanguage || !sid}
+                                onClick={() => fileInput.current?.click()}>+</button>
                             <textarea
 
                                 aria-label="Message"
+                                onPaste={event => {
+                                    const incoming = Array.from(event.clipboardData.files);
+                                    if (incoming.length) {
+                                        event.preventDefault();
+                                        addFiles(incoming);
+                                    }
+                                }}
 
                                 value={draft}
 
@@ -2343,7 +2390,7 @@ function App() {
 
                                         awaitingLanguage ||
 
-                                        !draft.trim()
+                                        (!draft.trim() && !files.length)
 
                                     }
 

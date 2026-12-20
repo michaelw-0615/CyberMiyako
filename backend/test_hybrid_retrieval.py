@@ -40,6 +40,7 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(p["tasks"], ["fictional"])
         self.assertEqual(p["episode"], 12)
 
+    @patch.dict("os.environ", {"USER_TIMEZONE": ""})
     def test_context_and_calendar(self):
         p = plan_query("那场是什么时候？", [{"role": "user", "content": "ユノちんの来週の配信"}], NOW)
         self.assertTrue(p["context_used"])
