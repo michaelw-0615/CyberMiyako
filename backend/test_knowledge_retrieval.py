@@ -69,6 +69,7 @@ class SocialRetrievalTests(unittest.TestCase):
             conn.execute("INSERT INTO social_event_sources VALUES (1,4)")
             conn.execute("INSERT INTO event_processing_state VALUES (4,0,'test')")
 
+    @patch.dict("os.environ", {"USER_TIMEZONE": ""})
     def test_native_schedule_and_window(self):
         result = social_search("来週の生配信スケジュール", self.db, NOW)
         self.assertEqual(result["status"], "ok")

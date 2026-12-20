@@ -13,6 +13,7 @@ import sqlite3
 
 from persona_engine import PROJECT_ROOT, KNOWLEDGE_FILES
 from entity_resolution import load_registry, resolve, norm, has
+from temporal_resolution import temporal_context
 
 LOG = logging.getLogger(__name__)
 JST = timezone(timedelta(hours=9))
@@ -172,17 +173,17 @@ def static_search(query, root=PROJECT_ROOT, embedding_model="", focus=None):
     return result, semantic_status
 
 
-def window(query, now):
-    """Simple JST calendar windows; full conversational date routing is Patch B."""
+def window(query, now, zone=JST):
+    """Calendar windows in the resolved timezone."""
     q = norm(query)
-    local = now.astimezone(JST)
+    local = now.astimezone(zone)
     day = local.replace(hour=0, minute=0, second=0, microsecond=0)
     def any_of(*terms):
         return any(has(q, t) for t in terms)
     iso = re.search(r"(?<!\d)(20\d{2})-(\d{1,2})-(\d{1,2})(?!\d)", q)
     if iso:
         try:
-            start = datetime(*(int(v) for v in iso.groups()), tzinfo=JST)
+            start = datetime(*(int(v) for v in iso.groups()), tzinfo=zone)
             return start, start + timedelta(days=1)
         except ValueError:
             pass
@@ -199,18 +200,18 @@ def window(query, now):
         md_values = tuple(int(v) for v in md.groups())
     if md_values:
         try:
-            start = datetime(day.year, *md_values, tzinfo=JST)
+            start = datetime(day.year, *md_values, tzinfo=zone)
             return start, start + timedelta(days=1)
         except ValueError:
             pass
     if any_of("next month", "下个月", "下月", "来月"):
-        start = datetime(day.year + (day.month == 12), day.month % 12 + 1, 1, tzinfo=JST)
-        return start, datetime(start.year + (start.month == 12), start.month % 12 + 1, 1, tzinfo=JST)
+        start = datetime(day.year + (day.month == 12), day.month % 12 + 1, 1, tzinfo=zone)
+        return start, datetime(start.year + (start.month == 12), start.month % 12 + 1, 1, tzinfo=zone)
     if any_of("this month", "本月", "今月"):
         start = day.replace(day=1)
-        return start, datetime(start.year + (start.month == 12), start.month % 12 + 1, 1, tzinfo=JST)
+        return start, datetime(start.year + (start.month == 12), start.month % 12 + 1, 1, tzinfo=zone)
     if any_of("next year", "明年", "来年"):
-        return datetime(day.year+1, 1, 1, tzinfo=JST), datetime(day.year+2, 1, 1, tzinfo=JST)
+        return datetime(day.year+1, 1, 1, tzinfo=zone), datetime(day.year+2, 1, 1, tzinfo=zone)
     if any_of("next week", "下周", "下週", "下星期", "来週"):
         start = day + timedelta(days=7-day.weekday())
         return start, start+timedelta(days=7)
@@ -229,7 +230,7 @@ def window(query, now):
     return now, now+timedelta(days=366)
 
 
-def social_search(query, db_path, now=None, *, event_kind=None, target_override=None, limits=None, cross_member=False, all_members=False):
+def social_search(query, db_path, now=None, *, event_kind=None, target_override=None, limits=None, cross_member=False, all_members=False, temporal=None):
     now = now or datetime.now(timezone.utc)
     q = norm(query)
     schedule = any(has(q, t) for t in SCHEDULE) and not any(
@@ -245,7 +246,8 @@ def social_search(query, db_path, now=None, *, event_kind=None, target_override=
     # Source IDs follow the checked-in sources.json convention. Unknown entities
     # do not become a claim that a primary account is the requested person.
     target = set(target_override) if target_override is not None else (entities or {"miyako", "yumemita"})
-    start, end = window(query, now)
+    temporal = temporal or temporal_context(query, now, window)
+    start, end = (datetime.fromisoformat(temporal[k]) for k in ("window_start", "window_end"))
     search_scope = (PUBLIC_ENTITIES | target) if cross_member else target
     # Match participants, not just the announcing account. A group scope may
     # include all members only for an explicitly team-wide question.
@@ -260,7 +262,7 @@ def social_search(query, db_path, now=None, *, event_kind=None, target_override=
         return any(has(norm(body), a) for k in target - {"yumemita"} for a in ENTITIES.get(k, ())
                    if len(a) > 1)
     item_limit, event_limit = limits or (12, 16)
-    result = {"status": "ok", "checked_at": now.isoformat(), "calendar_timezone": "JST",
+    result = {"status": "ok", "checked_at": now.isoformat(), "calendar_timezone": temporal["calendar_timezone"],
               "window_start": start.isoformat(), "window_end": end.isoformat(),
               "source_scope": sorted(search_scope), "requested_targets": sorted(target), "items": [], "events": [], "source_health": []}
     try:

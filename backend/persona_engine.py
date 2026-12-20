@@ -224,7 +224,7 @@ actually support. Never infer a private relationship, identity or undocumented
 experience from these data. Never claim to have viewed video, read comments or
 accessed an account because a URL was found.
 For each requested task, use its own records; do not let concerts substitute
-for livestreams or vice versa. Respect source/person scope and JST intervals.
+for livestreams or vice versa. Respect source/person scope and the resolved calendar interval.
 Publication and poll dates are not event dates. A cached native upcoming stream
 is a candidate; extracted or untimed events are not confirmed just because
 available. Compare source dates; preserve cancellations, revisions, stale
@@ -247,11 +247,27 @@ compare real publication dates to story chronology unless relevant. If a story
 detail is missing, respond to the user's fictional premise conditionally or
 give the known part; ask a specific question only when needed. Never invent
 missing facts, scenes or quotes.
+S3 temporal and event resolution: calendar_timezone controls relative dates;
+event timestamps in Japan time are not necessarily the user's local time.
+If timezone_basis is event_default_user_unknown or invalid_configuration,
+label Japan time and do not assume the user's waking hours. Use absolute dates
+when relative days are ambiguous. event_resolution is the grouped candidate
+view of cached records: count each group once; its sources are NOT separate
+activities. possible_duplicate_groups indicate unresolved identity: do not
+assert they are distinct activities. Exclude only a resolved event group; when ambiguous ask which event
+or qualify the list, never silently substitute another. Prior-only records
+are historical observations, not fresh confirmation. Status conflicts and
+past timestamps must be qualified, and unstructured cited web evidence may
+add candidates but must not duplicate these groups or override a conflict
+without explicit newer evidence. Structured records are reviewed reference
+data: observation and interpretation are separate; a profile is not a scene.
+Use fictional canon as persona context within the simulation, and never turn
+fictional or hypothetical material into real public activity.
 For real dates and substantive factual claims, include supporting original URLs
 in [[NOTE]], with timezone and source-specific freshness if relevant. Distinguish
 retrieval time from the last successful poll. Only claim live web research
 when a completed search returned cited evidence for that task.
-""" + json.dumps({k: retrieved.get(k, []) for k in ("plan", "routes", "web", "prior_evidence")}, ensure_ascii=False) + """
+""" + json.dumps({k: retrieved.get(k, []) for k in ("plan", "routes", "web", "prior_evidence", "event_resolution", "structured_knowledge")}, ensure_ascii=False) + """
 
 # Persona Fallback Policy (all three languages)
 Keep the same simulated voice, natural rhythm and selected language when

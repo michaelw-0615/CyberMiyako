@@ -72,6 +72,8 @@ class SessionEvidence:
         reference = any(has(q, t) for t in (
             "streaming", "morning stream", "that stream", "that schedule",
             "直播", "日程", "配信", "スケジュール", "告知"))
+        matches = []
+        limit = 2 if current_plan.get("temporal", {}).get("exclusion") else 1
         for record in reversed(self._sessions.get(sid, [])):
             if now - datetime.fromisoformat(record["captured_at"]) > TTL:
                 continue
@@ -84,5 +86,7 @@ class SessionEvidence:
             event_ref = bool(prior_tasks & {"livestream", "concert"} and
                              (kinds & prior_tasks or (temporal and reference)))
             if same_task or event_ref:
-                return [deepcopy(record)]
-        return []
+                matches.append(deepcopy(record))
+                if len(matches) >= limit:
+                    break
+        return matches

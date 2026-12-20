@@ -54,6 +54,7 @@ class AliasTests(unittest.TestCase):
         self.assertIn("マジカルフィジカル☆くるる", prompt)
         self.assertIn("local_hits", result["diagnostics"])
 
+    @patch.dict("os.environ", {"USER_TIMEZONE": ""})
     def test_topic_switch_and_calendar(self):
         p = plan_query("あられさんと律さんの配信を見た。そう言えば、都子さんの今週の配信予定は？", now=NOW)
         self.assertEqual(p["targets"], ["miyako"])
