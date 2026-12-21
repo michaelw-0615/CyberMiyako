@@ -1,0 +1,8 @@
+{
+  "sources": [
+    {"id":"miyako_x","platform":"x","handle":"miyako_yumemita","url":"https://x.com/miyako_yumemita","start":"2023-01-01T00:00:00Z","subject":"Miyako","rights_ref":""},
+    {"id":"miyako_youtube","platform":"youtube","handle":"@miyako_yumemita","url":"https://www.youtube.com/@miyako_yumemita","start":"2023-01-01T00:00:00Z","subject":"Miyako","rights_ref":""},
+    {"id":"miyako_note","platform":"note","handle":"miyako_yumemita","url":"https://note.com/miyako_yumemita","start":null,"subject":"Miyako","rights_ref":""},
+    {"id":"early_website","platform":"website","handle":"","url":"https://shiramorisawa.com/","start":null,"subject":"unverified","rights_ref":""}
+  ]
+}
