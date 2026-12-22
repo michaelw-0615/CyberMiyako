@@ -22,6 +22,7 @@ from response_policy import turn_policy, render_turn_policy
 from session_evidence import SessionEvidence
 from event_resolution import resolve_events
 import chat_attachments as attachment_store
+from d2x_alignment import augment as augment_d2x
 
 # Backend main application for CyberMiyako using FastAPI
 # In /backend, run command: python -m uvicorn main:app --reload
@@ -470,6 +471,7 @@ async def chat(sid: str, body: ChatInput, request: Request):
                                              "public facts or authentic persona memories. Do not send their contents to web search.")
                     if mode == "conversation" and len(effective_prompt) > MAX_PROMPT_CHARS:
                         raise ValueError("Persona prompt plus attachment guidance exceeds character limit")
+                    effective_prompt = augment_d2x(effective_prompt, mode, PROJECT_ROOT, MAX_PROMPT_CHARS)
                     inputs = await asyncio.to_thread(attachment_store.model_input, past, content, files, UPLOAD_ROOT)
                     async with AsyncOpenAI(timeout=90, max_retries=1) as client:
                         stream = await client.responses.create(
