@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from collections import Counter
 from pathlib import Path
-from . import store, ingest, transcribe
+from . import store, ingest, transcribe, batch, x_alignment
 
 
 def bounded(lo,hi):
@@ -26,7 +26,7 @@ def parser():
     sub.add_parser("init")
     sub.add_parser("status")
     sub.add_parser("gpu-check")
-    sub.add_parser("stats")
+    q=sub.add_parser("stats"); q.add_argument("--source")
     q=sub.add_parser("social-import"); q.add_argument("source"); q.add_argument("--social-db",type=Path)
     q=sub.add_parser("x-backfill"); q.add_argument("source"); q.add_argument("--start",required=True); q.add_argument("--end",required=True)
     q.add_argument("--pages",type=bounded(1,10),default=1); q.add_argument("--allow-paid",action="store_true")
@@ -52,6 +52,20 @@ def parser():
     q=sub.add_parser("purge-source"); q.add_argument("source"); q.add_argument("--confirm",action="store_true")
     q=sub.add_parser("restore"); q.add_argument("source"); q.add_argument("id"); q.add_argument("kind",choices=["video","post","article"]); q.add_argument("--confirm",action="store_true")
     q=sub.add_parser("export"); q.add_argument("output",type=Path); q.add_argument("--partition",choices=["development","holdout"],default="development")
+    q.add_argument("--source")
+    q=sub.add_parser("youtube-batch"); q.add_argument("source"); q.add_argument("directory",type=Path)
+    q.add_argument("--ids",type=Path); q.add_argument("--limit",type=bounded(1,10000),default=30)
+    q.add_argument("--apply",action="store_true")
+    q.add_argument("--model",choices=["small","medium","large-v3","large-v3-turbo"],default="large-v3-turbo")
+    q.add_argument("--device",choices=["cuda","cpu"],default="cuda")
+    q.add_argument("--compute",choices=["int8","int8_float16","float16","float32"],default="int8_float16")
+    q.add_argument("--chunk-seconds",type=bounded(30,600),default=300)
+    q=sub.add_parser("run-queue"); q.add_argument("source")
+    q.add_argument("--max-jobs",type=bounded(1,1000),default=3)
+    q.add_argument("--max-chunks",type=bounded(1,1000),default=12)
+    q.add_argument("--retry-failed",action="store_true")
+    q=sub.add_parser("x-analyze"); q.add_argument("source"); q.add_argument("output",type=Path)
+    q.add_argument("--publish",action="store_true")
     return p
 
 
@@ -73,6 +87,15 @@ def eligible(db,partition="development"):
        AND g.quality IN ('source_text','reviewed') ORDER BY d.id,g.ordinal""",(partition,))
 
 
+def scoped_eligible(db, partition, source_id=None):
+    if source_id is None:
+        yield from eligible(db, partition)
+        return
+    store.source(db, source_id)
+    ids = {r[0] for r in db.execute("SELECT id FROM documents WHERE source_id=?", (source_id,))}
+    yield from (r for r in eligible(db, partition) if r["id"] in ids)
+
+
 def execute(db,a):
     c=a.command
     if c=="init":
@@ -89,6 +112,26 @@ def execute(db,a):
         if not a.allow_paid: raise ValueError("Paid X reads require --allow-paid")
         return {"imported":ingest.x_backfill(db,a.source,a.start,a.end,a.pages)}
     if c=="youtube-catalog": return {"cataloged":ingest.youtube_catalog(db,a.source,a.pages,refresh=a.refresh)}
+    if c=="youtube-batch":
+        return batch.batch(db,a.source,a.directory,a.ids,a.limit,a.apply,a.model,a.device,a.compute,a.chunk_seconds)
+    if c=="run-queue":
+        return batch.run_queue(db,a.source,a.max_jobs,a.max_chunks,a.retry_failed)
+    if c=="x-analyze":
+        store.source(db,a.source,"x",True)
+        report,profile=x_alignment.analyze(db,eligible(db,"development"),eligible(db,"holdout"),a.source)
+        profile_path=store.ROOT/"data"/"corpus"/"alignment"/"x_profile.json"
+        if a.output.resolve()==profile_path.resolve():
+            raise ValueError("Report output must differ from the runtime profile")
+        if a.publish and (a.db.resolve()!=store.DEFAULT_DB.resolve() or
+                          a.sources.resolve()!=store.DEFAULT_SOURCES.resolve() or a.source!="miyako_x"):
+            raise ValueError("Publishing requires the default corpus and miyako_x")
+        if a.publish and profile["features"]["posts"]<x_alignment.MIN_PROFILE_POSTS:
+            raise ValueError("At least 50 unique development posts required to publish")
+        x_alignment.write_json(a.output,report)
+        if a.publish:
+            x_alignment.write_json(profile_path,profile,replace=True)
+        return {"report":str(a.output),"development_posts":profile["features"]["posts"],
+                "published":a.publish,"profile":str(profile_path) if a.publish else None}
     if c=="import-file": return {"document":transcribe.import_file(db,a.source,a.id,a.file,a.url,a.published,a.title,a.speaker)}
     if c=="enqueue": return {"job":transcribe.enqueue(db,a.source,a.id,a.file,a.url,a.published,a.title,a.speaker,a.model,a.device,a.compute,a.chunk_seconds)}
     if c=="run": return transcribe.run(db,a.job,a.max_chunks)
@@ -122,7 +165,7 @@ def execute(db,a):
     if c=="stats":
         chars=Counter(); punctuation=Counter(); n=0
         import unicodedata
-        for r in eligible(db):
+        for r in scoped_eligible(db,"development",getattr(a,"source",None)):
             n+=1; chars.update(r["text"])
             punctuation.update(ch for ch in r["text"] if unicodedata.category(ch).startswith(("P","S")))
         return {"eligible_segments":n,"characters":chars.total(),"punctuation_and_symbols":punctuation.most_common(30)}
@@ -130,10 +173,10 @@ def execute(db,a):
         # Explicit local export only; no model call and no automatic runtime update.
         count=0
         with a.output.open("x",encoding="utf-8") as f:
-            for r in eligible(db,a.partition):
+            for r in scoped_eligible(db,a.partition,getattr(a,"source",None)):
                 f.write(json.dumps(dict(r),ensure_ascii=False)+"\n")
                 count+=1
-        return {"exported":count,"partition":a.partition}
+        return {"exported":count,"partition":a.partition,"source":getattr(a,"source",None)}
 
 
 def main(argv=None):

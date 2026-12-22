@@ -7,40 +7,97 @@ from pathlib import Path
 from contextlib import closing
 from .store import ROOT, source, document, add_segments, now, iso, digest, usage, checkpoint
 
-
 def _request(service, endpoint, params):
     from urllib import request, parse, error
     from dotenv import load_dotenv
-    load_dotenv(ROOT/"backend"/".env")
-    load_dotenv(ROOT/"corpus"/".env")
+    from contextlib import closing
+
+    load_dotenv(ROOT / "backend" / ".env")
+    load_dotenv(ROOT / "corpus" / ".env")
+
     headers = {}
+
     if service == "x":
-        token = os.getenv("X_BEARER_TOKEN","")
+        token = os.getenv("X_BEARER_TOKEN", "")
+
         if not token:
             raise ValueError("X_BEARER_TOKEN not configured")
-        headers["Authorization"] = "Bearer "+token
+
+        headers["Authorization"] = "Bearer " + token
         base = "https://api.x.com/2/"
+
     else:
-        key = os.getenv("YOUTUBE_API_KEY","")
+        key = os.getenv("YOUTUBE_API_KEY", "")
+
         if not key:
             raise ValueError("YOUTUBE_API_KEY not configured")
-        params = {**params,"key":key}
+
+        params = {**params, "key": key}
         base = "https://www.googleapis.com/youtube/v3/"
+
     class NoRedirect(request.HTTPRedirectHandler):
-        def redirect_request(self,*args,**kwargs):
+        def redirect_request(self, *args, **kwargs):
             return None
+
     try:
-        req=request.Request(base+endpoint+"?"+parse.urlencode(params),headers=headers)
-        with request.build_opener(NoRedirect).open(req,timeout=30) as response:
-            result=json.load(response)
+        req = request.Request(
+            base + endpoint + "?" + parse.urlencode(params),
+            headers=headers
+        )
+
+        with closing(
+            request.build_opener(NoRedirect).open(req, timeout=30)
+        ) as response:
+            result = json.load(response)
+
     except error.HTTPError as exc:
-        raise RuntimeError(f"{service} HTTP {exc.code}; check credentials, quota or permissions") from None
-    except (error.URLError,TimeoutError,OSError):
-        raise RuntimeError(f"{service} network error; retry later") from None
+        with closing(exc):
+            raise RuntimeError(
+                f"{service} {endpoint} HTTP {exc.code}; "
+                "check service status, credentials, quota or permissions"
+            ) from None
+
+    except (error.URLError, TimeoutError, OSError):
+        raise RuntimeError(
+            f"{service} {endpoint}: network error; retry later"
+        ) from None
+
     except ValueError:
-        raise RuntimeError(f"{service} returned invalid JSON") from None
-    if not isinstance(result,dict) or result.get("errors") or result.get("error"):
-        raise RuntimeError(f"{service} returned an incomplete response")
+        raise RuntimeError(
+            f"{service} {endpoint}: returned invalid JSON"
+        ) from None
+
+    # Validate response structure.
+    if not isinstance(result, dict):
+        raise RuntimeError(
+            f"{service} {endpoint}: unexpected response format"
+        )
+
+    # Diagnose incomplete or partially successful responses.
+    if result.get("errors") or result.get("error"):
+        errors = result.get("errors") or result.get("error")
+
+        if not isinstance(errors, list):
+            errors = [errors]
+
+        diagnostics = [
+            {
+                "type": str(e.get("type", "")).rsplit("/", 1)[-1],
+                "title": str(e.get("title", ""))[:120],
+                "status": e.get("status"),
+                "resource_type": e.get("resource_type"),
+            }
+            for e in errors
+            if isinstance(e, dict)
+        ]
+
+        raise RuntimeError(
+            f"{service} {endpoint}: API response contains errors; "
+            f"has_data={bool(result.get('data'))}; "
+            f"has_meta={isinstance(result.get('meta'), dict)}; "
+            f"errors={json.dumps(diagnostics, ensure_ascii=False)}"
+        )
+
     return result
 
 
